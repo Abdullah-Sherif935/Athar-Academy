@@ -12,6 +12,7 @@ import { AdminDisciplinesPage } from '../../features/admin/pages/AdminDiscipline
 import { AdminEnrollmentsPage } from '../../features/admin/pages/AdminEnrollmentsPage';
 import { AdminInstructorDetailsPage } from '../../features/admin/pages/AdminInstructorDetailsPage';
 import { AdminInstructorsPage } from '../../features/admin/pages/AdminInstructorsPage';
+import { AdminModerationPage } from '../../features/admin/pages/AdminModerationPage';
 import { AdminNotificationsPage } from '../../features/admin/pages/AdminNotificationsPage';
 import { AdminReviewsPage } from '../../features/admin/pages/AdminReviewsPage';
 import { AdminSettingsPage } from '../../features/admin/pages/AdminSettingsPage';
@@ -141,6 +142,7 @@ export function AppRouter() {
           <Route path="disciplines" element={<AdminDisciplinesPage />} />
           <Route path="enrollments" element={<AdminEnrollmentsPage />} />
           <Route path="approvals" element={<AdminApprovalsPage />} />
+          <Route path="moderation" element={<AdminModerationPage />} />
           <Route path="reviews" element={<AdminReviewsPage />} />
           <Route path="community" element={<AdminCommunityPage />} />
           <Route path="analytics" element={<AdminAnalyticsPage />} />

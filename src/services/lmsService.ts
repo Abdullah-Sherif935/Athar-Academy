@@ -93,10 +93,10 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
     const nameEn = prof?.full_name_en || prof?.full_name_ar || ip.slug;
     const expertiseArr = Array.isArray(ip.expertise)
       ? ip.expertise.map((item: unknown) =>
-          typeof item === 'string'
-            ? { ar: item, en: item }
-            : (item as { ar: string; en: string }),
-        )
+        typeof item === 'string'
+          ? { ar: item, en: item }
+          : (item as { ar: string; en: string }),
+      )
       : [];
     return {
       slug: ip.slug,
@@ -181,6 +181,7 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
       type: (r.resource_type as LessonResourceItem['type']) ?? 'pdf',
       fileNameOrUrl: r.external_url ?? r.storage_path ?? r.file_name ?? '',
       status: 'attached_demo',
+      isHiddenByAdmin: Boolean(r.is_hidden_by_admin),
     });
     resourcesByLessonId.set(r.lesson_id, arr);
   });
@@ -203,6 +204,10 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
       lessonResources: resourcesByLessonId.get(l.id) ?? [],
       isPreview: Boolean(l.is_preview),
       status: l.status === 'approved' ? 'published' : l.status,
+      isHiddenByAdmin: Boolean(l.is_hidden_by_admin),
+      isVideoHiddenByAdmin: Boolean(l.is_video_hidden_by_admin),
+      adminModerationStatus: l.admin_moderation_status ?? 'none',
+      adminModerationReason: l.admin_moderation_reason ?? null,
       rejectionReason: l.rejection_reason
         ? { ar: l.rejection_reason, en: l.rejection_reason }
         : undefined,

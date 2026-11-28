@@ -11,6 +11,7 @@ import {
   LogOut,
   MessageSquareWarning,
   Settings,
+  ShieldAlert,
   Star,
   Users,
   X,
@@ -76,6 +77,12 @@ export function AdminSidebar({
       Icon: CheckSquare,
       end: false,
       badge: pendingApprovals,
+    },
+    {
+      to: '/admin/moderation',
+      label: locale === 'ar' ? 'مراقبة المحتوى' : 'Content Moderation',
+      Icon: ShieldAlert,
+      end: false,
     },
     {
       to: '/admin/reviews',

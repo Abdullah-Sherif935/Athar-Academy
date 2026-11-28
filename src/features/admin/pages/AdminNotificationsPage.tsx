@@ -1,4 +1,6 @@
+import { Bell, CheckCheck } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { Alert, Badge, Button, Card, Input, Modal, Textarea } from '../../../components/ui';
@@ -7,7 +9,14 @@ import { StudentPageHeader } from '../../student/components/StudentPageHeader';
 
 export function AdminNotificationsPage() {
   const { t, locale } = useI18n();
-  const { notificationEvents, updateNotificationEvent } = usePlatformDemo();
+  const isAr = locale === 'ar';
+  const {
+    notificationEvents,
+    updateNotificationEvent,
+    studentNotifications: liveNotifications,
+    markStudentNotificationRead,
+    markAllStudentNotificationsRead,
+  } = usePlatformDemo();
 
   const [editing, setEditing] = useState<NotificationEventConfig | null>(null);
   const [subjectAr, setSubjectAr] = useState('');
@@ -43,6 +52,81 @@ export function AdminNotificationsPage() {
           { label: t('admin.nav.notifications') },
         ]}
       />
+
+      {/* Real Server-Side Admin Notifications Inbox */}
+      <Card className="details-stack" style={{ gap: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Bell size={18} style={{ color: 'var(--brand-blue)' }} aria-hidden="true" />
+            <h2 className="text-h3">
+              {isAr ? 'إشعارات الإدارة الفورية (Supabase)' : 'Live Admin Notifications (Supabase)'}
+            </h2>
+            <Badge variant="brand">
+              {liveNotifications.filter((n) => !n.isRead).length}
+            </Badge>
+          </div>
+          {liveNotifications.some((n) => !n.isRead) ? (
+            <Button size="sm" variant="secondary" onClick={markAllStudentNotificationsRead}>
+              <CheckCheck size={14} aria-hidden="true" /> {isAr ? 'تحديد الكل كمقروء' : 'Mark All Read'}
+            </Button>
+          ) : null}
+        </div>
+        {liveNotifications.length === 0 ? (
+          <p className="text-small" style={{ color: 'var(--text-secondary)' }}>
+            {isAr ? 'لا توجد إشعارات إدارية حاليًا.' : 'No live admin notifications yet.'}
+          </p>
+        ) : (
+          <div className="details-stack" style={{ gap: 10 }}>
+            {liveNotifications.map((n) => (
+              <div
+                key={n.id}
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  border: '1px solid var(--border-subtle)',
+                  background: n.isRead ? 'transparent' : 'var(--surface-subtle)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="text-small" style={{ fontWeight: 700 }}>
+                      {n.title[locale]}
+                    </span>
+                    {!n.isRead ? <Badge variant="brand">{isAr ? 'جديد' : 'New'}</Badge> : null}
+                    <span className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                      {n.timeLabel[locale]}
+                    </span>
+                  </div>
+                  <p className="text-caption" style={{ marginBlockStart: 4, color: 'var(--text-secondary)' }}>
+                    {n.body[locale]}
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {n.targetPath ? (
+                    <Link
+                      to={n.targetPath}
+                      className="ui-btn ui-btn--primary ui-btn--sm"
+                      onClick={() => markStudentNotificationRead(n.id)}
+                    >
+                      {isAr ? 'مراجعة' : 'Review'}
+                    </Link>
+                  ) : null}
+                  {!n.isRead ? (
+                    <Button size="sm" variant="tertiary" onClick={() => markStudentNotificationRead(n.id)}>
+                      {isAr ? 'تمت القراءة' : 'Mark Read'}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       <Alert variant="info" title={t('common.demoBadge')}>
         {t('admin.notifications.demoNotice')}

@@ -71,7 +71,7 @@ export function LessonClassroomPage() {
   }
 
   const allLessons = course.modules.flatMap((mod) =>
-    mod.lessons.filter((l) => l.status === 'published'),
+    mod.lessons.filter((l) => l.status === 'published' && !l.isHiddenByAdmin),
   );
   const currentLesson = allLessons.find((l) => l.id === lessonId) ?? allLessons[0];
   const flatIds = allLessons.map((l) => l.id);
@@ -104,6 +104,19 @@ export function LessonClassroomPage() {
           {!unlocked ? (
             <Alert variant="warning" title={t('student.classroom.lockedBannerTitle')}>
               {t('student.classroom.lockedBannerBody')}
+            </Alert>
+          ) : currentLesson.isVideoHiddenByAdmin ? (
+            <Alert
+              variant="warning"
+              title={
+                locale === 'ar'
+                  ? 'الفيديو غير متاح مؤقتًا قيد المراجعة'
+                  : 'Video Temporarily Hidden During Review'
+              }
+            >
+              {locale === 'ar'
+                ? 'تم إخفاء فيديو هذا الدرس مؤقتًا بواسطة إدارة المنصة للمراجعة. يمكنك متابعة النص التعليمي والمرفقات المتاحة.'
+                : 'The video for this lesson has been temporarily hidden by Platform Administration for review. Other available lesson materials remain accessible.'}
             </Alert>
           ) : (
             <VideoPlaceholder
@@ -212,7 +225,9 @@ export function LessonClassroomPage() {
           <Card className="details-stack" style={{ gap: 12 }}>
             <h2 className="text-h3">{t('student.classroom.resourcesTitle')}</h2>
             <ul className="benefit-list">
-              {(currentLesson.lessonResources ?? []).map((res) => (
+              {(currentLesson.lessonResources ?? [])
+                .filter((res) => !res.isHiddenByAdmin)
+                .map((res) => (
                 <li
                   key={res.id}
                   className="benefit-list__item"
@@ -223,27 +238,27 @@ export function LessonClassroomPage() {
                     <span>{res.title[locale]}</span>
                     <Badge variant="teal">{res.type.toUpperCase()}</Badge>
                   </div>
-                    <Button
-                      variant="tertiary"
-                      size="sm"
-                      onClick={async () => {
-                        const target = res.fileNameOrUrl?.trim();
-                        if (target?.startsWith('http://') || target?.startsWith('https://')) {
-                          window.open(target, '_blank', 'noopener,noreferrer');
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    onClick={async () => {
+                      const target = res.fileNameOrUrl?.trim();
+                      if (target?.startsWith('http://') || target?.startsWith('https://')) {
+                        window.open(target, '_blank', 'noopener,noreferrer');
+                        return;
+                      }
+                      if (target?.includes('/')) {
+                        const { url } = await getSignedResourceUrl(target, 300);
+                        if (url) {
+                          window.open(url, '_blank', 'noopener,noreferrer');
                           return;
                         }
-                        if (target?.includes('/')) {
-                          const { url } = await getSignedResourceUrl(target, 300);
-                          if (url) {
-                            window.open(url, '_blank', 'noopener,noreferrer');
-                            return;
-                          }
-                        }
-                        setResourceAlert(true);
-                      }}
-                    >
-                      <Download size={14} aria-hidden="true" /> {t('student.classroom.downloadDemo')}
-                    </Button>
+                      }
+                      setResourceAlert(true);
+                    }}
+                  >
+                    <Download size={14} aria-hidden="true" /> {t('student.classroom.downloadDemo')}
+                  </Button>
                 </li>
               ))}
               {course.resources.map((res) => (

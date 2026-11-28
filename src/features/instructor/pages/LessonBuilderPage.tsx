@@ -31,9 +31,14 @@ import {
 import type { LessonResourceItem, LessonResourceType, LessonType } from '../../../data/mock/admin';
 import type { VideoProviderType } from '../../../data/mock/instructor';
 import {
+  instructorLogContentChange,
+  instructorPublishLessonChange,
+} from '../../../services/contentModerationService';
+import {
   deleteLessonResourceFromDb,
   uploadAndAttachLessonResource,
 } from '../../../services/courseWorkflowService';
+import { isUuid } from '../../../services/lmsService';
 import { parseYouTubeUrl } from '../../../utils/youtube';
 import { StudentPageHeader } from '../../student/components/StudentPageHeader';
 import { LessonStatusBadge } from '../components/LessonStatusBadge';
@@ -88,6 +93,7 @@ export function LessonBuilderPage() {
 
   const [previewOpen, setPreviewOpen] = useState(false);
   const [hasUnsaved, setHasUnsaved] = useState(false);
+  const [savingToDb, setSavingToDb] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -174,6 +180,15 @@ export function LessonBuilderPage() {
       setResDesc('');
       setResFile('');
       setSelectedFile(null);
+      if (course.status === 'published') {
+        void instructorLogContentChange({
+          courseId: courseDbId,
+          actionType: 'resource_added',
+          lessonId: foundLesson.id,
+          resourceId: item.id,
+          newValue: { title: item.title.en, type: item.type, path: item.fileNameOrUrl },
+        });
+      }
       await refreshLiveCatalog();
       return;
     }
@@ -204,26 +219,80 @@ export function LessonBuilderPage() {
     setHasUnsaved(true);
   };
 
-  const persist = (mode: 'save_draft' | 'publish_or_submit') => {
+  const persist = async (mode: 'save_draft' | 'publish_or_submit') => {
     if (!title.trim()) {
       setValidationError(t('instructor.selfService.lessonEditor.titleRequired'));
       return;
     }
 
-    // Validate YouTube URL when provided OR when lessonType requires video and URL is entered
+    // Validate YouTube URL when provided
     if (provider === 'youtube_unlisted' && youtubeUrl.trim()) {
       const check = parseYouTubeUrl(youtubeUrl);
       if (!check.ok) {
         setValidationError(t(`instructor.selfService.lessonEditor.youtubeErrors.${check.errorKey}`));
         return;
       }
-    } else if (
-      lessonType === 'video' &&
-      provider === 'youtube_unlisted' &&
-      mode === 'publish_or_submit' &&
-      !sourceId.trim()
-    ) {
-      setValidationError(t('instructor.selfService.lessonEditor.youtubeErrors.empty'));
+    }
+
+    const nextTitle = { ...foundLesson.title, [locale]: title.trim() };
+    const nextShort = { ar: shortDesc.trim(), en: shortDesc.trim() };
+    const nextDesc = { ...foundLesson.description, [locale]: desc.trim() };
+    const nextMaterials = { ...foundLesson.materialsNote, [locale]: materials.trim() };
+    const nextVideoUrl = youtubeUrl.trim() || null;
+    const nextVideoSourceId =
+      provider === 'youtube_unlisted' && !youtubeUrl.trim()
+        ? sourceId.trim()
+        : effectiveVideoId.trim();
+
+    // Real Supabase persistence + instant post-publication publishing + Admin notification + audit trail
+    if (user && isUuid(foundLesson.id)) {
+      setSavingToDb(true);
+      setValidationError(null);
+      setFeedback(null);
+      const rpcRes = await instructorPublishLessonChange({
+        lessonId: foundLesson.id,
+        titleAr: nextTitle.ar,
+        titleEn: nextTitle.en,
+        shortDescAr: nextShort.ar,
+        shortDescEn: nextShort.en,
+        descAr: nextDesc.ar,
+        descEn: nextDesc.en,
+        lessonType,
+        videoProvider: provider,
+        videoUrl: nextVideoUrl,
+        videoSourceId: nextVideoSourceId,
+        durationMinutes: Math.max(1, Number(duration) || 15),
+        materialsNoteAr: nextMaterials.ar,
+        materialsNoteEn: nextMaterials.en,
+        isPreview,
+        publishImmediately: mode === 'publish_or_submit',
+      });
+      setSavingToDb(false);
+      if (!rpcRes.ok) {
+        setValidationError(rpcRes.error || (isAr ? 'تعذر حفظ تعديلات الدرس.' : 'Failed to save lesson changes.'));
+        return;
+      }
+      setHasUnsaved(false);
+      await refreshLiveCatalog();
+      if (rpcRes.isStillHidden || rpcRes.actionType === 'instructor_correction_submitted') {
+        setFeedback(
+          isAr
+            ? 'تم حفظ التصحيح وإرساله لمراجعة الإدارة العليا. سيبقى المحتوى مخفيًا حتى تستعيده الإدارة.'
+            : 'Correction saved and submitted for Super Admin review. Content remains hidden until Admin restores it.',
+        );
+      } else if (mode === 'publish_or_submit' && course.status === 'published') {
+        setFeedback(
+          isAr
+            ? 'تم حفظ التعديلات ونشرها فورًا للطلاب وإرسال إشعار للإدارة العليا.'
+            : 'Changes saved and published immediately to enrolled students. Super Admin has been notified.',
+        );
+      } else {
+        setFeedback(
+          mode === 'publish_or_submit'
+            ? t('instructor.lessons.publishedToast')
+            : t('instructor.lessons.savedDraftToast'),
+        );
+      }
       return;
     }
 
@@ -231,18 +300,15 @@ export function LessonBuilderPage() {
       course.slug,
       foundLesson.id,
       {
-        title: { ...foundLesson.title, [locale]: title.trim() },
-        shortDescription: {
-          ar: shortDesc.trim(),
-          en: shortDesc.trim(),
-        },
-        description: { ...foundLesson.description, [locale]: desc.trim() },
+        title: nextTitle,
+        shortDescription: nextShort,
+        description: nextDesc,
         durationMinutes: Math.max(1, Number(duration) || 15),
         lessonType,
         videoProvider: provider,
-        videoUrl: youtubeUrl.trim() || undefined,
-        videoSourceId: effectiveVideoId.trim() || foundLesson.videoSourceId,
-        materialsNote: { ...foundLesson.materialsNote, [locale]: materials.trim() },
+        videoUrl: nextVideoUrl ?? undefined,
+        videoSourceId: nextVideoSourceId,
+        materialsNote: nextMaterials,
         lessonResources: resources,
         isPreview,
       },
@@ -303,12 +369,46 @@ export function LessonBuilderPage() {
         </Alert>
       ) : null}
 
-      {foundLesson.status === 'published' ? (
+      {(foundLesson.isHiddenByAdmin ||
+        foundLesson.isVideoHiddenByAdmin ||
+        foundLesson.adminModerationStatus === 'correction_requested' ||
+        foundLesson.adminModerationStatus === 'correction_submitted') ? (
+        <Alert
+          variant={foundLesson.adminModerationStatus === 'correction_submitted' ? 'info' : 'error'}
+          title={
+            foundLesson.adminModerationStatus === 'correction_submitted'
+              ? isAr
+                ? 'تم إرسال التصحيح — بانتظار استعادة الإدارة'
+                : 'Correction Submitted — Awaiting Admin Restoration'
+              : foundLesson.isHiddenByAdmin
+                ? isAr
+                  ? 'هذا الدرس مخفي حاليًا بواسطة الإدارة العليا'
+                  : 'Lesson Hidden by Super Admin'
+                : foundLesson.isVideoHiddenByAdmin
+                  ? isAr
+                    ? 'فيديو هذا الدرس مخفي حاليًا بواسطة الإدارة العليا'
+                    : 'Lesson Video Hidden by Super Admin'
+                  : isAr
+                    ? 'مطلوب تصحيح محتوى من الإدارة العليا'
+                    : 'Admin Requested Content Correction'
+          }
+        >
+          <div>
+            {foundLesson.adminModerationReason
+              ? `${isAr ? 'السبب:' : 'Reason:'} ${foundLesson.adminModerationReason}`
+              : isAr
+                ? 'يرجى تعديل المحتوى وحفظ التصحيح ليراجعه المشرف العام ويعيد نشره.'
+                : 'Please update the content and submit your correction for Super Admin review and restoration.'}
+          </div>
+        </Alert>
+      ) : course.status === 'published' ? (
         <Alert
           variant="info"
-          title={t('instructor.selfService.lessonEditor.revisionPreservationTitle')}
+          title={isAr ? 'النشر الفوري مفعّل للدورات المنشورة' : 'Instant Publishing Active'}
         >
-          {t('instructor.selfService.lessonEditor.revisionPreservationBody')}
+          {isAr
+            ? 'أي تعديل تحفظه وتنشره على هذا الدرس سيظهر فورًا للطلاب المسجلين مع إرسال إشعار تلقائي للإدارة العليا.'
+            : 'Saved and published updates appear immediately to enrolled students, and Super Admin receives an automatic review notification.'}
         </Alert>
       ) : null}
 
@@ -407,17 +507,36 @@ export function LessonBuilderPage() {
 
         {lessonType !== 'reading' && provider === 'youtube_unlisted' ? (
           <div className="details-stack" style={{ gap: 10 }}>
-            <Input
-              label={t('instructor.selfService.lessonEditor.youtubeUrlLabel')}
-              placeholder={t('instructor.selfService.lessonEditor.youtubeUrlPlaceholder')}
-              value={youtubeUrl}
-              onChange={(e) => handleYoutubeUrlChange(e.target.value)}
-              error={
-                ytParsed && !ytParsed.ok
-                  ? t(`instructor.selfService.lessonEditor.youtubeErrors.${ytParsed.errorKey}`)
-                  : undefined
-              }
-            />
+            <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 280px' }}>
+                <Input
+                  label={t('instructor.selfService.lessonEditor.youtubeUrlLabel')}
+                  placeholder={t('instructor.selfService.lessonEditor.youtubeUrlPlaceholder')}
+                  value={youtubeUrl}
+                  onChange={(e) => handleYoutubeUrlChange(e.target.value)}
+                  error={
+                    ytParsed && !ytParsed.ok
+                      ? t(`instructor.selfService.lessonEditor.youtubeErrors.${ytParsed.errorKey}`)
+                      : undefined
+                  }
+                />
+              </div>
+              {youtubeUrl.trim() || sourceId.trim() ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="tertiary"
+                  onClick={() => {
+                    setYoutubeUrl('');
+                    setSourceId('');
+                    setHasUnsaved(true);
+                  }}
+                >
+                  <Trash2 size={14} aria-hidden="true" />{' '}
+                  {isAr ? 'إزالة الفيديو' : 'Remove Video'}
+                </Button>
+              ) : null}
+            </div>
             {ytParsed?.ok ? (
               <YouTubeVideoPreview
                 videoId={ytParsed.videoId}
@@ -509,9 +628,18 @@ export function LessonBuilderPage() {
                     size="sm"
                     variant="destructive"
                     onClick={async () => {
+                      const courseDbId = getCourseDbId(course.slug);
                       await deleteLessonResourceFromDb(res.id);
                       setResources((prev) => prev.filter((r) => r.id !== res.id));
-                      setHasUnsaved(true);
+                      if (user && courseDbId && course.status === 'published') {
+                        void instructorLogContentChange({
+                          courseId: courseDbId,
+                          actionType: 'resource_removed',
+                          lessonId: foundLesson.id,
+                          previousValue: { title: res.title.en, type: res.type, path: res.fileNameOrUrl },
+                        });
+                      }
+                      await refreshLiveCatalog();
                     }}
                   >
                     <Trash2 size={13} aria-hidden="true" />
@@ -596,18 +724,32 @@ export function LessonBuilderPage() {
       {feedback ? <Alert variant="success" title={feedback} /> : null}
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <Button variant="secondary" onClick={() => persist('save_draft')}>
+        <Button variant="secondary" disabled={savingToDb} onClick={() => void persist('save_draft')}>
           <Save size={15} aria-hidden="true" /> {t('instructor.lessons.saveDraftBtn')}
         </Button>
         <Button
           variant="primary"
-          disabled={Boolean(course.suspended)}
-          onClick={() => persist('publish_or_submit')}
+          disabled={Boolean(course.suspended) || savingToDb}
+          onClick={() => void persist('publish_or_submit')}
         >
           <CheckCircle2 size={15} aria-hidden="true" />{' '}
-          {requireLessonApproval || foundLesson.status === 'published'
-            ? t('instructor.selfService.lessonEditor.submitForApprovalBtn')
-            : t('instructor.selfService.lessonEditor.publishDirectBtn')}
+          {savingToDb
+            ? isAr
+              ? 'جارٍ الحفظ...'
+              : 'Saving...'
+            : foundLesson.isHiddenByAdmin ||
+                foundLesson.isVideoHiddenByAdmin ||
+                foundLesson.adminModerationStatus === 'correction_requested'
+              ? isAr
+                ? 'إرسال التصحيح لمراجعة الإدارة'
+                : 'Submit Correction for Admin Review'
+              : course.status === 'published'
+                ? isAr
+                  ? 'حفظ ونشر فوري'
+                  : 'Save & Publish Immediately'
+                : requireLessonApproval
+                  ? t('instructor.selfService.lessonEditor.submitForApprovalBtn')
+                  : t('instructor.selfService.lessonEditor.publishDirectBtn')}
         </Button>
         <Button variant="tertiary" onClick={() => setPreviewOpen(true)}>
           <Eye size={15} aria-hidden="true" /> {t('instructor.lessons.previewBtn')}

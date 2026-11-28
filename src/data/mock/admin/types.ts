@@ -83,6 +83,7 @@ export interface LessonResourceItem {
   type: LessonResourceType;
   fileNameOrUrl: string;
   status: 'attached_demo';
+  isHiddenByAdmin?: boolean;
 }
 
 export interface LessonRevisionDraft {
@@ -182,6 +183,10 @@ export interface PlatformLesson {
   lessonResources?: LessonResourceItem[];
   isPreview: boolean;
   status: AdminLessonStatus;
+  isHiddenByAdmin?: boolean;
+  isVideoHiddenByAdmin?: boolean;
+  adminModerationStatus?: 'none' | 'hidden' | 'video_hidden' | 'correction_requested' | 'correction_submitted';
+  adminModerationReason?: string | null;
   rejectionReason?: BilingualText;
   pendingRevision?: LessonRevisionDraft;
 }
