@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   BookmarkCheck,
-  ExternalLink,
   Maximize2,
   Minimize2,
   Pause,
@@ -704,15 +703,6 @@ export function AtharVideoPlayer({
               ? 'مشغل أكاديمية أثر التعليمي · مدعوم بواجهة YouTube IFrame الرسمية (يتم حفظ موضع المشاهدة تلقائيًا)'
               : 'ATHAR ACADEMY Learning Player · Powered by official YouTube IFrame API (position auto-saved)'}
           </span>
-          <a
-            href={`https://www.youtube.com/watch?v=${validId}`}
-            target="_blank"
-            rel="noreferrer"
-            className="athar-player__yt-link"
-          >
-            <ExternalLink size={12} aria-hidden="true" />
-            <span>YouTube</span>
-          </a>
         </div>
       </div>
     </div>
