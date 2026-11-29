@@ -101,7 +101,11 @@ export function AtharVideoPlayer({
   }, [onPlaybackTimeChange, onSavePosition]);
 
   useEffect(() => {
-    initialSecRef.current = Math.max(0, Math.floor(initialSeconds));
+    const nextSec = Math.max(0, Math.floor(initialSeconds));
+    initialSecRef.current = nextSec;
+    if (nextSec > 0) {
+      setLastSavedLabel((prev) => prev ?? formatTime(nextSec));
+    }
   }, [initialSeconds]);
 
   const [reloadNonce, setReloadNonce] = useState(0);

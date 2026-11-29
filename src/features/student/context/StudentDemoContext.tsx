@@ -292,11 +292,16 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       setPlaybackPositions((prev) => ({ ...prev, [`${courseSlug}:${lessonId}`]: clamped }));
       const courseDbId = platform.getCourseDbId(courseSlug);
       if (user && courseDbId && isUuid(lessonId)) {
-        void rpcUpsertLessonProgress({
-          courseId: courseDbId,
-          lessonId,
-          playbackSeconds: clamped,
-        });
+        void (async () => {
+          const { supabase } = await import('../../../lib/supabase');
+          const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
+          if (!data?.session) return; // Skip unmount flush if user just signed out
+          await rpcUpsertLessonProgress({
+            courseId: courseDbId,
+            lessonId,
+            playbackSeconds: clamped,
+          });
+        })();
       }
     },
     [platform, user],
