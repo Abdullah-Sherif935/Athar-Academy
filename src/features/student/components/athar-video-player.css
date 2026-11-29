@@ -1,0 +1,302 @@
+/* ============================================================================
+   ATHAR ACADEMY — Custom Branded YouTube Learning Player (v1)
+   Colors: Deep Navy #142B4A · Brand Blue #2563EB · Brand Teal #16B8A6
+   Note: Never covers or obscures the 16:9 YouTube iframe, branding, or ads.
+   ============================================================================ */
+
+.athar-player {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: var(--radius-lg, 14px);
+  overflow: hidden;
+  background: #142b4a;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px rgba(11, 18, 32, 0.22);
+  color: #f8fafc;
+}
+
+.athar-player:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.athar-player:fullscreen {
+  border-radius: 0;
+  border: none;
+  background: #0b1220;
+  justify-content: center;
+}
+
+/* Branded top chrome (above the 16:9 iframe) */
+.athar-player__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #142b4a;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-wrap: wrap;
+}
+
+.athar-player__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.athar-player__brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #16b8a6;
+  box-shadow: 0 0 0 3px rgba(22, 184, 166, 0.22);
+  flex-shrink: 0;
+}
+
+.athar-player__brand-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #16b8a6;
+  white-space: nowrap;
+}
+
+.athar-player__title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.athar-player__header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.athar-player__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: rgba(22, 184, 166, 0.16);
+  color: #5eead4;
+  border: 1px solid rgba(22, 184, 166, 0.35);
+}
+
+.athar-player__pill--code {
+  background: rgba(37, 99, 235, 0.22);
+  color: #93c5fd;
+  border-color: rgba(37, 99, 235, 0.45);
+}
+
+/* Unobstructed 16:9 official YouTube viewport */
+.athar-player__stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b1220;
+  overflow: hidden;
+}
+
+.athar-player:fullscreen .athar-player__stage {
+  flex: 1 1 auto;
+  max-height: calc(100vh - 118px);
+}
+
+.athar-player__mount,
+.athar-player__mount iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.athar-player__state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  text-align: center;
+  background: #0b1220;
+  color: #f8fafc;
+  z-index: 2;
+}
+
+.athar-player__spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 3px solid rgba(22, 184, 166, 0.25);
+  border-top-color: #16b8a6;
+  animation: athar-spin 0.8s linear infinite;
+}
+
+@keyframes athar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Branded learning controls bar (below the 16:9 iframe) */
+.athar-player__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  background: #0f213a;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.athar-player__timeline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  direction: ltr;
+}
+
+.athar-player__time {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+  min-width: 40px;
+  text-align: center;
+}
+
+.athar-player__scrubber {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 6px;
+  accent-color: #16b8a6;
+  cursor: pointer;
+}
+
+.athar-player__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.athar-player__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.athar-player__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.athar-player__btn:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.28);
+  border-color: rgba(37, 99, 235, 0.6);
+}
+
+.athar-player__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.athar-player__btn--primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.athar-player__btn--primary:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.athar-player__volume-slider {
+  width: 72px;
+  height: 5px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.athar-player__speed {
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #142b4a;
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.athar-player__footer-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.athar-player__yt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #93c5fd;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.athar-player__yt-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .athar-player__header,
+  .athar-player__controls {
+    padding-inline: 10px;
+  }
+
+  .athar-player__volume-slider {
+    width: 56px;
+  }
+
+  .athar-player__btn {
+    padding: 0 8px;
+    height: 32px;
+    min-width: 32px;
+  }
+}

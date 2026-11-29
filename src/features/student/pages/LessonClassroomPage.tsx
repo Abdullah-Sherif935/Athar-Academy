@@ -14,9 +14,9 @@ import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { Alert, Badge, Button, Card, EmptyState, Textarea } from '../../../components/ui';
 import { getSignedResourceUrl } from '../../../services/lmsService';
+import { AtharVideoPlayer } from '../components/AtharVideoPlayer';
 import { CurriculumSidebar } from '../components/CurriculumSidebar';
 import { StudentPageHeader } from '../components/StudentPageHeader';
-import { VideoPlaceholder } from '../components/VideoPlaceholder';
 import { useStudentDemo } from '../context/StudentDemoContext';
 
 export function LessonClassroomPage() {
@@ -119,9 +119,19 @@ export function LessonClassroomPage() {
                 : 'The video for this lesson has been temporarily hidden by Platform Administration for review. Other available lesson materials remain accessible.'}
             </Alert>
           ) : (
-            <VideoPlaceholder
+            <AtharVideoPlayer
+              videoId={currentLesson.videoSourceId}
               lessonTitle={currentLesson.title[locale]}
-              videoSourceId={currentLesson.videoSourceId}
+              courseCode={course.code}
+              initialSeconds={savedSeconds}
+              onPlaybackTimeChange={(sec) => {
+                setPositionInput(String(sec));
+              }}
+              onSavePosition={(sec) => {
+                savePlaybackPosition(course.slug, currentLesson.id, sec);
+                setPositionInput(String(sec));
+                setPositionSaved(true);
+              }}
             />
           )}
 
@@ -225,42 +235,42 @@ export function LessonClassroomPage() {
           <Card className="details-stack" style={{ gap: 12 }}>
             <h2 className="text-h3">{t('student.classroom.resourcesTitle')}</h2>
             <ul className="benefit-list">
-              {(currentLesson.lessonResources ?? [])
-                .filter((res) => !res.isHiddenByAdmin)
-                .map((res) => (
-                <li
-                  key={res.id}
-                  className="benefit-list__item"
-                  style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <FileText size={16} style={{ color: 'var(--brand-teal)' }} aria-hidden="true" />
-                    <span>{res.title[locale]}</span>
-                    <Badge variant="teal">{res.type.toUpperCase()}</Badge>
-                  </div>
-                  <Button
-                    variant="tertiary"
-                    size="sm"
-                    onClick={async () => {
-                      const target = res.fileNameOrUrl?.trim();
-                      if (target?.startsWith('http://') || target?.startsWith('https://')) {
-                        window.open(target, '_blank', 'noopener,noreferrer');
-                        return;
-                      }
-                      if (target?.includes('/')) {
-                        const { url } = await getSignedResourceUrl(target, 300);
-                        if (url) {
-                          window.open(url, '_blank', 'noopener,noreferrer');
-                          return;
-                        }
-                      }
-                      setResourceAlert(true);
-                    }}
-                  >
-                    <Download size={14} aria-hidden="true" /> {t('student.classroom.downloadDemo')}
-                  </Button>
-                </li>
-              ))}
+                {(currentLesson.lessonResources ?? [])
+                  .filter((res) => !res.isHiddenByAdmin)
+                  .map((res) => (
+                    <li
+                      key={res.id}
+                      className="benefit-list__item"
+                      style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <FileText size={16} style={{ color: 'var(--brand-teal)' }} aria-hidden="true" />
+                        <span>{res.title[locale]}</span>
+                        <Badge variant="teal">{res.type.toUpperCase()}</Badge>
+                      </div>
+                      <Button
+                        variant="tertiary"
+                        size="sm"
+                        onClick={async () => {
+                          const target = res.fileNameOrUrl?.trim();
+                          if (target?.startsWith('http://') || target?.startsWith('https://')) {
+                            window.open(target, '_blank', 'noopener,noreferrer');
+                            return;
+                          }
+                          if (target?.includes('/')) {
+                            const { url } = await getSignedResourceUrl(target, 300);
+                            if (url) {
+                              window.open(url, '_blank', 'noopener,noreferrer');
+                              return;
+                            }
+                          }
+                          setResourceAlert(true);
+                        }}
+                      >
+                        <Download size={14} aria-hidden="true" /> {t('student.classroom.downloadDemo')}
+                      </Button>
+                    </li>
+                  ))}
               {course.resources.map((res) => (
                 <li
                   key={res.id}
