@@ -8,6 +8,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../../app/providers/AuthProvider';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { Badge, Card } from '../../../components/ui';
 import { LearningStatCard } from '../../student/components/LearningStatCard';
@@ -17,6 +18,7 @@ import { useInstructorDemo } from '../context/InstructorDemoContext';
 
 export function InstructorDashboardPage() {
   const { t, locale } = useI18n();
+  const { profile: authProfile } = useAuth();
   const { profile, assignedCourses, students, announcements, conversations } = useInstructorDemo();
 
   const allLessons = assignedCourses.flatMap((c) =>
@@ -35,20 +37,35 @@ export function InstructorDashboardPage() {
     <div className="details-stack" style={{ gap: 28 }}>
       {/* Welcome Card */}
       <div className="welcome-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div
-            className="instructor-avatar accent-badge--teal"
-            style={{ width: 60, height: 60, fontSize: '1.25rem' }}
-            aria-hidden="true"
-          >
-            {profile.initials}
-          </div>
-          <div>
+        <div className="welcome-card__intro">
+          {authProfile?.avatar_url ? (
+            <img
+              src={authProfile.avatar_url}
+              alt={profile.fullName[locale]}
+              style={{
+                width: 60,
+                height: 60,
+                borderRadius: '999px',
+                objectFit: 'cover',
+                border: '2px solid var(--brand-teal)',
+                flexShrink: 0,
+              }}
+            />
+          ) : (
+            <div
+              className="instructor-avatar accent-badge--teal"
+              style={{ width: 60, height: 60, fontSize: '1.25rem', flexShrink: 0 }}
+              aria-hidden="true"
+            >
+              {profile.initials}
+            </div>
+          )}
+          <div className="welcome-card__copy">
             <Badge variant="teal">{t('instructor.portalName')}</Badge>
-            <h1 className="text-h1" style={{ marginBlockStart: 6 }}>
+            <h1 className="text-h1 welcome-card__title" style={{ marginBlockStart: 4 }}>
               {t('instructor.dashboard.welcome', { name: profile.fullName[locale] })}
             </h1>
-            <p className="text-small" style={{ marginBlockStart: 4 }}>
+            <p className="text-small welcome-card__subtitle" style={{ marginBlockStart: 2 }}>
               {t('instructor.dashboard.subtitle')}
             </p>
           </div>
@@ -65,7 +82,7 @@ export function InstructorDashboardPage() {
       </div>
 
       {/* Scoped Stats */}
-      <div className="grid-4">
+      <div className="student-stats-grid">
         <LearningStatCard
           icon={<BookOpen size={20} />}
           value={assignedCourses.length}

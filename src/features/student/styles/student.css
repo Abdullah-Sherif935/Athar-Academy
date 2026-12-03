@@ -327,6 +327,15 @@
   text-align: start;
 }
 
+.welcome-card h1,
+.welcome-card h2 {
+  color: var(--text-on-brand);
+}
+
+.welcome-card p {
+  color: rgba(248, 250, 252, 0.85);
+}
+
 .welcome-card__intro {
   display: flex;
   align-items: center;

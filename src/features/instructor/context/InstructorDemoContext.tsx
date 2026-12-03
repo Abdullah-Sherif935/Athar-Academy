@@ -193,12 +193,14 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
   const [students] = useState<AssignedStudentRecord[]>(
     import.meta.env.DEV ? INITIAL_ASSIGNED_STUDENTS : [],
   );
-  const [posts, setPosts] = useState<ModerationPostItem[]>(INITIAL_INSTRUCTOR_COMMUNITY_POSTS);
+  const [posts, setPosts] = useState<ModerationPostItem[]>(
+    import.meta.env.DEV ? INITIAL_INSTRUCTOR_COMMUNITY_POSTS : [],
+  );
   const [announcements, setAnnouncements] = useState<InstructorAnnouncementRecord[]>(
-    INITIAL_INSTRUCTOR_ANNOUNCEMENTS,
+    import.meta.env.DEV ? INITIAL_INSTRUCTOR_ANNOUNCEMENTS : [],
   );
   const [conversations, setConversations] = useState<InstructorConversationItem[]>(
-    INITIAL_INSTRUCTOR_CONVERSATIONS,
+    import.meta.env.DEV ? INITIAL_INSTRUCTOR_CONVERSATIONS : [],
   );
   const [notificationPrefs, setNotificationPrefs] =
     useState<InstructorNotificationPreferences>(INITIAL_INSTRUCTOR_PREFS);
@@ -463,13 +465,13 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
 
   const rejectEnrollment = useCallback(
     (requestId: string, reason?: string) =>
-      platform.rejectEnrollmentRequest(requestId, reason, 'instructor', actorSlug),
+    platform.rejectEnrollmentRequest(requestId, reason, 'instructor', actorSlug),
     [actorSlug, platform],
   );
 
   const cancelEnrollment = useCallback(
     (requestId: string, reason?: string) =>
-      platform.cancelEnrollmentRequest(requestId, 'instructor', actorSlug, reason),
+    platform.cancelEnrollmentRequest(requestId, 'instructor', actorSlug, reason),
     [actorSlug, platform],
   );
 
