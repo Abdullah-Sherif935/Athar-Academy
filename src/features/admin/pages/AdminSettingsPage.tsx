@@ -1,4 +1,3 @@
-import { RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
@@ -7,8 +6,8 @@ import { Alert, Button, Card, Input, Select } from '../../../components/ui';
 import { StudentPageHeader } from '../../student/components/StudentPageHeader';
 
 export function AdminSettingsPage() {
-  const { t } = useI18n();
-  const { settings, updateSettings, resetAllPlatformDemo } = usePlatformDemo();
+  const { t, locale } = useI18n();
+  const { settings, updateSettings } = usePlatformDemo();
   const [saved, setSaved] = useState(false);
 
   const handleSave = (e: React.FormEvent) => {
@@ -28,7 +27,7 @@ export function AdminSettingsPage() {
       />
 
       {saved ? (
-        <Alert variant="success" title={t('common.demoBadge')}>
+        <Alert variant="success" title={locale === 'ar' ? 'تم الحفظ' : 'Saved'}>
           {t('admin.common.savedDemo')}
         </Alert>
       ) : null}
@@ -198,18 +197,6 @@ export function AdminSettingsPage() {
           </Button>
         </div>
       </form>
-
-      <Card className="details-stack" style={{ gap: 10 }}>
-        <h2 className="text-h3">{t('admin.settings.resetTitle')}</h2>
-        <p className="text-small" style={{ color: 'var(--text-secondary)' }}>
-          {t('admin.settings.resetDesc')}
-        </p>
-        <div>
-          <Button variant="secondary" onClick={resetAllPlatformDemo}>
-            <RotateCcw size={15} aria-hidden="true" /> {t('admin.settings.resetBtn')}
-          </Button>
-        </div>
-      </Card>
     </div>
   );
 }

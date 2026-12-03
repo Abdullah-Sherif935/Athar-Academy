@@ -19,8 +19,8 @@ export const MOCK_FAQS: FaqItem[] = [
       en: 'How does course enrollment work on the platform?',
     },
     answer: {
-      ar: 'يستطيع المتعلم تصفح الدورات المتاحة وتقديم طلب التحاق، وتتم مراجعة الطلب واعتماده من إدارة المنصة قبل إتاحة محتوى الدورة ومجتمعها. في المرحلة الحالية (02A) هذه العملية معروضة كواجهة تجريبية فقط.',
-      en: 'Learners browse courses and submit an enrollment request, which is reviewed and approved by the platform administration before granting access to lessons and the course community. In Phase 02A, this flow is shown as a frontend demo only.',
+      ar: 'يستطيع المتعلم تصفح الدورات المتاحة وتقديم طلب التحاق، وبعد تأكيد الدفع أو اعتماد الطلب يتم تفعيل الوصول الفوري إلى الدروس والمرفقات وتتبع التقدم.',
+      en: 'Learners browse available courses and submit an enrollment request. Once payment or enrollment is confirmed, immediate access to lessons, resources, and progress tracking is granted.',
     },
   },
   {
@@ -31,18 +31,18 @@ export const MOCK_FAQS: FaqItem[] = [
     },
     answer: {
       ar: 'نعم، يدعم الموقع بالكامل اللغتين العربية (RTL) والإنجليزية (LTR) مع إمكانية التبديل الفوري بينهما وحفظ التفضيل تلقائيًا.',
-      en: 'Yes. Every public page supports full Arabic (RTL) and English (LTR) layouts with instant switching and saved user preference.',
+      en: 'Yes. Every page supports full Arabic (RTL) and English (LTR) layouts with instant switching and saved user preference.',
     },
   },
   {
     id: 'faq-4',
     question: {
-      ar: 'هل الدورات والمدربون المعروضون حاليًا بيانات حقيقية؟',
-      en: 'Are the courses and instructors currently shown live data?',
+      ar: 'هل يمكنني تسجيل الدخول بحساب Google؟',
+      en: 'Can I sign in with my Google account?',
     },
     answer: {
-      ar: 'البيانات المعروضة حاليًا هي بيانات تجريبية منظمة (Demo Mock Data) لاختبار واجهات الموقع وتجربة المستخدم قبل ربط قاعدة البيانات في المراحل القادمة.',
-      en: 'Currently displayed courses, instructors, and feedback are structured demo mock data used to validate the public website experience before connecting the backend in upcoming phases.',
+      ar: 'نعم، يمكنك إنشاء حساب طالب جديد أو تسجيل الدخول مباشرة باستخدام حساب Google أو البريد الإلكتروني وكلمة المرور.',
+      en: 'Yes. You can create a student account or sign in directly using your Google account or email and password.',
     },
   },
 ];

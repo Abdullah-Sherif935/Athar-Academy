@@ -13,7 +13,6 @@ export interface SectionHeadingProps {
 export function SectionHeading({
   eyebrow,
   eyebrowVariant = 'brand',
-  demoBadge,
   title,
   description,
   action,
@@ -21,12 +20,11 @@ export function SectionHeading({
   return (
     <div className="section-heading-row">
       <div className="section-header" style={{ marginBlockEnd: 0 }}>
-        {(eyebrow || demoBadge) && (
+        {eyebrow ? (
           <div className="section-header__meta">
-            {eyebrow ? <Badge variant={eyebrowVariant}>{eyebrow}</Badge> : null}
-            {demoBadge ? <Badge variant="orange">{demoBadge}</Badge> : null}
+            <Badge variant={eyebrowVariant}>{eyebrow}</Badge>
           </div>
-        )}
+        ) : null}
         <h2 className="text-h1">{title}</h2>
         {description ? <p className="text-body">{description}</p> : null}
       </div>

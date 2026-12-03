@@ -67,7 +67,7 @@ export const adminEn = {
     hide: 'Hide',
     restore: 'Restore',
     remove: 'Remove',
-    savedDemo: 'Changes saved locally to the shared platform demo state.',
+    savedDemo: 'Changes saved successfully.',
     noResults: 'No items match the current search or filter.',
   },
   statuses: {
@@ -135,7 +135,7 @@ export const adminEn = {
   },
   dashboard: {
     title: 'Platform Overview',
-    subtitle: 'Governance metrics, growth trends, and pending queues across ATHAR ACADEMY (Demo Data).',
+    subtitle: 'Governance metrics, growth trends, and pending queues across ATHAR ACADEMY.',
     stats: {
       totalStudents: 'Total Students',
       activeStudents: 'Active Students',
@@ -185,8 +185,8 @@ export const adminEn = {
   },
   instructors: {
     title: 'Instructors Management',
-    subtitle: 'Manage instructor accounts, invite demo instructors, and assign courses.',
-    inviteBtn: 'Invite Demo Instructor',
+    subtitle: 'Manage instructor accounts, invite instructors, and assign courses.',
+    inviteBtn: 'Invite Instructor',
     columns: {
       instructor: 'Instructor',
       email: 'Email',
@@ -200,13 +200,13 @@ export const adminEn = {
       revoke: 'Revoke Access',
     },
     inviteModal: {
-      title: 'Invite New Instructor (Demo)',
+      title: 'Invite New Instructor',
       nameAr: 'Arabic Name',
       nameEn: 'English Name',
       titleAr: 'Arabic Title',
       titleEn: 'English Title',
       email: 'Email Address',
-      submit: 'Send Demo Invite',
+      submit: 'Send Invite',
     },
     detailsTitle: 'Instructor Profile & Course Assignments',
     assignedCoursesTitle: 'Assign Courses to Instructor',
@@ -318,7 +318,7 @@ export const adminEn = {
       title: 'Lesson Preview Before Approval',
       duration: 'Estimated Duration',
       provider: 'Video Provider',
-      sourceId: 'Demo Video Reference',
+      sourceId: 'Video Reference',
     },
   },
   reviews: {
@@ -349,7 +349,7 @@ export const adminEn = {
   },
   analytics: {
     title: 'Platform Analytics',
-    subtitle: 'Growth trends, course completion rates, and instructor metrics (Demo Data).',
+    subtitle: 'Growth trends, course completion rates, and instructor metrics.',
     growthTitle: 'Student Growth & Enrollment Trends',
     completionTitle: 'Course Completion Rates',
     instructorPerfTitle: 'Instructor Performance',
@@ -375,7 +375,7 @@ export const adminEn = {
   },
   settings: {
     title: 'Platform Settings',
-    subtitle: 'Manage platform branding, defaults, governance policies, and demo data reset.',
+    subtitle: 'Manage platform branding, defaults, and governance policies.',
     brandingTitle: 'Platform Branding',
     platformNameAr: 'Platform Name (Arabic)',
     platformNameEn: 'Platform Name (English)',

@@ -453,19 +453,25 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, [refreshLiveCatalog, refreshOperationalData, user]);
-  const [approvalHistory, setApprovalHistory] =
-    useState<ApprovalHistoryItem[]>(INITIAL_APPROVAL_HISTORY);
-  const [reviews, setReviews] = useState<PlatformReview[]>(INITIAL_PLATFORM_REVIEWS);
-  const [communityPosts, setCommunityPosts] =
-    useState<PlatformCommunityPost[]>(INITIAL_ADMIN_COMMUNITY_POSTS);
-  const [moderationLog, setModerationLog] =
-    useState<ModerationLogEntry[]>(INITIAL_MODERATION_LOG);
+  const [approvalHistory, setApprovalHistory] = useState<ApprovalHistoryItem[]>(
+    import.meta.env.DEV ? INITIAL_APPROVAL_HISTORY : [],
+  );
+  const [reviews, setReviews] = useState<PlatformReview[]>(
+    import.meta.env.DEV ? INITIAL_PLATFORM_REVIEWS : [],
+  );
+  const [communityPosts, setCommunityPosts] = useState<PlatformCommunityPost[]>(
+    import.meta.env.DEV ? INITIAL_ADMIN_COMMUNITY_POSTS : [],
+  );
+  const [moderationLog, setModerationLog] = useState<ModerationLogEntry[]>(
+    import.meta.env.DEV ? INITIAL_MODERATION_LOG : [],
+  );
   const [notificationEvents, setNotificationEvents] = useState<NotificationEventConfig[]>(
     INITIAL_NOTIFICATION_EVENTS,
   );
   const [settings, setSettings] = useState<PlatformSettingsState>(INITIAL_PLATFORM_SETTINGS);
-  const [activityTimeline, setActivityTimeline] =
-    useState<PlatformActivityItem[]>(INITIAL_ACTIVITY_TIMELINE);
+  const [activityTimeline, setActivityTimeline] = useState<PlatformActivityItem[]>(
+    import.meta.env.DEV ? INITIAL_ACTIVITY_TIMELINE : [],
+  );
 
   const pushActivity = useCallback(
     (kind: PlatformActivityItem['kind'], ar: string, en: string) => {
@@ -474,7 +480,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
           id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           kind,
           message: { ar, en },
-          timeLabel: { ar: 'الآن (تجريبي)', en: 'Just now (Demo)' },
+          timeLabel: { ar: 'الآن', en: 'Just now' },
         },
         ...prev,
       ]);

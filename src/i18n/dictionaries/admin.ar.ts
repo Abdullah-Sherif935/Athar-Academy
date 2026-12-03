@@ -67,7 +67,7 @@ export const adminAr = {
     hide: 'إخفاء',
     restore: 'استعادة',
     remove: 'إزالة',
-    savedDemo: 'تم حفظ التعديلات محليًا في الحالة المشتركة للمنصة.',
+    savedDemo: 'تم حفظ التعديلات بنجاح.',
     noResults: 'لا توجد نتائج مطابقة للبحث أو الفلتر الحالي.',
   },
   statuses: {
@@ -135,7 +135,7 @@ export const adminAr = {
   },
   dashboard: {
     title: 'نظرة عامة على المنصة',
-    subtitle: 'مؤشرات الحوكمة والنمو والطلبات المعلقة عبر أكاديمية أثر (بيانات تجريبية).',
+    subtitle: 'مؤشرات الحوكمة والنمو والطلبات المعلقة عبر أكاديمية أثر.',
     stats: {
       totalStudents: 'إجمالي الطلاب',
       activeStudents: 'الطلاب النشطون',
@@ -186,7 +186,7 @@ export const adminAr = {
   instructors: {
     title: 'إدارة المدربين',
     subtitle: 'إدارة حسابات المدربين، دعوة مدربين جدد، وتعيين الدورات المسندة لكل مدرب.',
-    inviteBtn: 'دعوة مدرب تجريبي',
+    inviteBtn: 'دعوة مدرب جديد',
     columns: {
       instructor: 'المدرب',
       email: 'البريد الإلكتروني',
@@ -200,13 +200,13 @@ export const adminAr = {
       revoke: 'سحب صلاحية المدرب',
     },
     inviteModal: {
-      title: 'دعوة مدرب جديد (تجريبي)',
+      title: 'دعوة مدرب جديد',
       nameAr: 'الاسم بالعربية',
       nameEn: 'الاسم بالإنجليزية',
       titleAr: 'المسمى بالعربية',
       titleEn: 'المسمى بالإنجليزية',
       email: 'البريد الإلكتروني',
-      submit: 'إرسال الدعوة التجريبية',
+      submit: 'إرسال الدعوة',
     },
     detailsTitle: 'ملف المدرب وتعيين الدورات',
     assignedCoursesTitle: 'تعيين الدورات لهذا المدرب',
@@ -317,7 +317,7 @@ export const adminAr = {
       title: 'معاينة الدرس قبل الموافقة',
       duration: 'المدة المقدرة',
       provider: 'مزود الفيديو',
-      sourceId: 'معرف الفيديو التجريبي',
+      sourceId: 'معرف الفيديو',
     },
   },
   reviews: {
@@ -374,7 +374,7 @@ export const adminAr = {
   },
   settings: {
     title: 'إعدادات المنصة',
-    subtitle: 'إدارة الهوية واللغات والسياسات التشغيلية وحالة البيانات التجريبية.',
+    subtitle: 'إدارة الهوية واللغات والسياسات التشغيلية للمنصة.',
     brandingTitle: 'هوية المنصة',
     platformNameAr: 'اسم المنصة بالعربية',
     platformNameEn: 'اسم المنصة بالإنجليزية',

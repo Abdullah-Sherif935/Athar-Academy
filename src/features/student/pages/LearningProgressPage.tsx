@@ -1,7 +1,7 @@
 import { Award, BarChart3, BookOpen, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
-import { Badge, Card } from '../../../components/ui';
+import { Card } from '../../../components/ui';
 import { getCourseBySlug } from '../../../data/mock';
 import { MOCK_WEEKLY_ACTIVITY } from '../../../data/mock/student';
 import { CourseProgressBar } from '../components/CourseProgressBar';
@@ -73,7 +73,6 @@ export function LearningProgressPage() {
             <h2 className="text-h3">{t('student.progress.weeklyTitle')}</h2>
             <p className="text-caption">{t('student.progress.weeklySubtitle')}</p>
           </div>
-          <Badge variant="orange">{t('common.demoBadge')}</Badge>
         </div>
 
         <div className="weekly-chart" role="img" aria-label={t('student.progress.weeklyTitle')}>

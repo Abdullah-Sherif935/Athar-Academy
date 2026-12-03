@@ -1,9 +1,7 @@
-import { RotateCcw } from 'lucide-react';
-import { useState } from 'react';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { LanguageSwitcher } from '../../../components/brand/LanguageSwitcher';
 import { ThemeSwitcher } from '../../../components/brand/ThemeSwitcher';
-import { Alert, Button, Card } from '../../../components/ui';
+import { Card } from '../../../components/ui';
 import type { StudentNotificationPreferences } from '../../../data/mock/student';
 import { StudentPageHeader } from '../components/StudentPageHeader';
 import { useStudentDemo } from '../context/StudentDemoContext';
@@ -18,8 +16,7 @@ const PREF_ITEMS: Array<{ key: keyof StudentNotificationPreferences; labelKey: s
 
 export function StudentSettingsPage() {
   const { t, locale } = useI18n();
-  const { profile, notificationPrefs, updateNotificationPref, resetDemoData } = useStudentDemo();
-  const [resetDone, setResetDone] = useState(false);
+  const { profile, notificationPrefs, updateNotificationPref } = useStudentDemo();
 
   return (
     <div className="details-stack">
@@ -82,27 +79,6 @@ export function StudentSettingsPage() {
             </span>
           </div>
         </div>
-
-        <Alert variant="info" title={t('common.demoBadge')}>
-          {t('student.settings.accountNote')}
-        </Alert>
-
-        <div>
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => {
-              resetDemoData();
-              setResetDone(true);
-            }}
-          >
-            <RotateCcw size={15} aria-hidden="true" /> {t('student.settings.resetBtn')}
-          </Button>
-        </div>
-
-        {resetDone ? (
-          <Alert variant="success" title={t('student.settings.resetSuccess')} />
-        ) : null}
       </Card>
     </div>
   );

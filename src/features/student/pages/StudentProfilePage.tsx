@@ -42,12 +42,11 @@ export function StudentProfilePage() {
               {profile.initials}
             </div>
             <div>
-              <Badge variant="orange">{t('common.demoBadge')}</Badge>
-              <h2 className="text-h2" style={{ marginBlockStart: 6 }}>
+              <h2 className="text-h2" style={{ marginBlockStart: 2 }}>
                 {profile.fullName[locale]}
               </h2>
               <p className="text-small">
-                <bdi className="ltr-inline">{profile.email}</bdi> · {profile.memberSince[locale]}
+                <bdi className="ltr-inline">{profile.email}</bdi>
               </p>
             </div>
           </div>

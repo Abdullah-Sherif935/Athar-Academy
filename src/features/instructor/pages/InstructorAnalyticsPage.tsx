@@ -65,7 +65,6 @@ export function InstructorAnalyticsPage() {
       <Card>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
           <h2 className="text-h3">{t('instructor.analytics.weeklyTitle')}</h2>
-          <Badge variant="orange">{t('common.demoBadge')}</Badge>
         </div>
         <div className="weekly-chart" role="img" aria-label={t('instructor.analytics.weeklyTitle')}>
           {INSTRUCTOR_WEEKLY_ACTIVITY.map((point) => {

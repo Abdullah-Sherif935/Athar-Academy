@@ -51,7 +51,6 @@ export function Footer() {
             <p className="site-footer__muted" style={{ marginBlockEnd: 8 }}>
               <bdi className="ltr-inline">{BRAND_CONFIG.supportEmail}</bdi>
             </p>
-            <p className="site-footer__muted">{t('footer.phaseNote')}</p>
           </div>
         </div>
 

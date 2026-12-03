@@ -223,17 +223,6 @@ export function LoginPage() {
                     {t('auth.login.noAccount')}{' '}
                     <Link to="/register">{t('auth.login.registerLink')}</Link>
                   </p>
-
-                  {import.meta.env.DEV ? (
-                    <div style={{ paddingBlockStart: 12, borderBlockStart: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <Link to="/student" className="ui-btn ui-btn--secondary ui-btn--sm" style={{ width: '100%' }}>
-                        {t('student.nav.enterPortalDemo')}
-                      </Link>
-                      <Link to="/instructor" className="ui-btn ui-btn--secondary ui-btn--sm" style={{ width: '100%' }}>
-                        {t('instructor.nav.enterPortalDemo')}
-                      </Link>
-                    </div>
-                  ) : null}
                 </Card>
       </div>
           </section>

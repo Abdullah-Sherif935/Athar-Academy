@@ -88,7 +88,6 @@ export function ExploreCoursesPage() {
             <Badge variant="brand">
               {t('student.explore.totalAvailable', { count: catalogCourses.length })}
             </Badge>
-            <Badge variant="orange">{t('common.demoBadge')}</Badge>
           </div>
         }
       />
