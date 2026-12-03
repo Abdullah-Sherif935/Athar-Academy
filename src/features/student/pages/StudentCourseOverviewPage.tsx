@@ -11,13 +11,28 @@ import { useStudentDemo } from '../context/StudentDemoContext';
 export function StudentCourseOverviewPage() {
   const { courseId = '' } = useParams();
   const { t, locale } = useI18n();
-  const { courses, instructors: allInstructors } = usePlatformDemo();
+  const { courses, instructors: allInstructors, isHydratingLiveData } = usePlatformDemo();
   const { enrolledCourses, getCourseProgress, isLessonUnlocked } = useStudentDemo();
 
   const course = courses.find((c) => c.slug === courseId);
   const record = enrolledCourses.find((e) => e.courseSlug === courseId);
 
   if (!course || !record) {
+    if (isHydratingLiveData) {
+      return (
+        <div
+          className="details-stack"
+          style={{ paddingBlock: 64, alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="athar-lp__spinner" aria-hidden="true" />
+          <p className="text-small" style={{ color: 'var(--text-secondary)' }}>
+            {locale === 'ar' ? 'جارٍ تحميل بيانات الدورة...' : 'Loading course...'}
+          </p>
+        </div>
+      );
+    }
     return (
       <EmptyState
         icon={<FolderSearch size={24} />}

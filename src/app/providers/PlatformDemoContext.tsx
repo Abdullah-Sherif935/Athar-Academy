@@ -114,6 +114,7 @@ export interface PlatformDemoContextValue {
   getDisciplineDbId: (disciplineSlug: string) => string | undefined;
   refreshLiveCatalog: () => Promise<void>;
   refreshOperationalData: () => Promise<void>;
+  isHydratingLiveData: boolean;
   operationalError: string | null;
   hydratedLessonNotes: Record<string, string>;
   hydratedPlaybackPositions: Record<string, number>;
@@ -423,22 +424,29 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
     }
   }, [user]);
 
+  const [isHydratingLiveData, setIsHydratingLiveData] = useState(true);
+
   useEffect(() => {
     let active = true;
+    setIsHydratingLiveData(true);
     void (async () => {
-      await refreshLiveCatalog();
-      if (!active) return;
-      if (user) {
-        await refreshOperationalData();
-      } else if (!import.meta.env.DEV) {
-        setEnrollmentRequests([]);
-        setStudentEnrolledCourses([]);
-        setHydratedLessonNotes({});
-        setHydratedPlaybackPositions({});
-        setStudentNotifications([]);
-        setEnrollmentAuditLog([]);
-        setEnrollmentDisputes([]);
-        setStudents([]);
+      try {
+        await refreshLiveCatalog();
+        if (!active) return;
+        if (user) {
+          await refreshOperationalData();
+        } else if (!import.meta.env.DEV) {
+          setEnrollmentRequests([]);
+          setStudentEnrolledCourses([]);
+          setHydratedLessonNotes({});
+          setHydratedPlaybackPositions({});
+          setStudentNotifications([]);
+          setEnrollmentAuditLog([]);
+          setEnrollmentDisputes([]);
+          setStudents([]);
+        }
+      } finally {
+        if (active) setIsHydratingLiveData(false);
       }
     })();
     return () => {
@@ -2749,6 +2757,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
       getDisciplineDbId,
       refreshLiveCatalog,
       refreshOperationalData,
+      isHydratingLiveData,
       operationalError,
       hydratedLessonNotes,
       hydratedPlaybackPositions,
@@ -2836,6 +2845,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
       getDisciplineDbId,
       refreshLiveCatalog,
       refreshOperationalData,
+      isHydratingLiveData,
       operationalError,
       hydratedLessonNotes,
       hydratedPlaybackPositions,

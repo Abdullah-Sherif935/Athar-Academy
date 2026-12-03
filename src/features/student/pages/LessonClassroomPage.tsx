@@ -23,7 +23,7 @@ export function LessonClassroomPage() {
   const { courseId = '', lessonId = '' } = useParams();
   const navigate = useNavigate();
   const { t, locale, dir } = useI18n();
-  const { courses } = usePlatformDemo();
+  const { courses, isHydratingLiveData } = usePlatformDemo();
   const {
     enrolledCourses,
     isLessonUnlocked,
@@ -56,6 +56,21 @@ export function LessonClassroomPage() {
   }, [noteKey, playbackPositions]);
 
   if (!course || !record) {
+    if (isHydratingLiveData) {
+      return (
+        <div
+          className="details-stack"
+          style={{ paddingBlock: 64, alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="athar-lp__spinner" aria-hidden="true" />
+          <p className="text-small" style={{ color: 'var(--text-secondary)' }}>
+            {locale === 'ar' ? 'جارٍ تحميل الدرس...' : 'Loading lesson...'}
+          </p>
+        </div>
+      );
+    }
     return (
       <EmptyState
         icon={<FolderSearch size={24} />}
