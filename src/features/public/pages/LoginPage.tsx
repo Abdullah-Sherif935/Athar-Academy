@@ -29,8 +29,26 @@ export function LoginPage() {
   const [resetMessage, setResetMessage] = useState<string | null>(null);
 
     useEffect(() => {
+      const searchParams = new URLSearchParams(window.location.search);
+      if (searchParams.get('intent') === 'instructor') {
+        try {
+          window.sessionStorage.setItem('athar_post_auth_redirect', '/student/become-instructor');
+        } catch {
+          // ignore
+        }
+      }
       if (!isLoading && user && primaryRole) {
-        navigate(getHomeRouteForRole(primaryRole), { replace: true });
+        let nextRoute = getHomeRouteForRole(primaryRole);
+        try {
+          const intended = window.sessionStorage.getItem('athar_post_auth_redirect');
+          if (intended && primaryRole === 'student') {
+            window.sessionStorage.removeItem('athar_post_auth_redirect');
+            nextRoute = intended;
+          }
+        } catch {
+          // ignore
+        }
+        navigate(nextRoute, { replace: true });
       }
     }, [isLoading, navigate, primaryRole, user]);
 

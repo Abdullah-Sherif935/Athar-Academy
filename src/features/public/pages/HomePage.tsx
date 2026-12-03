@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../../app/providers/AuthProvider';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import {
   CourseCard,
@@ -34,6 +35,7 @@ import { en } from '../../../i18n/dictionaries/en';
 
 export function HomePage() {
   const { locale, t } = useI18n();
+  const { user } = useAuth();
   const [openFaqId, setOpenFaqId] = useState<string | null>(MOCK_FAQS[0]?.id ?? null);
 
   const featuredDisciplines = MOCK_DISCIPLINES.filter((d) => d.featured);
@@ -56,8 +58,11 @@ export function HomePage() {
               <Link to="/courses" className="ui-btn ui-btn--primary ui-btn--lg">
                 {t('home.primaryCta')}
               </Link>
-              <Link to="/disciplines" className="ui-btn ui-btn--secondary ui-btn--lg">
-                {t('home.secondaryCta')}
+              <Link
+                to={user ? '/student/become-instructor' : '/register?intent=instructor'}
+                className="ui-btn ui-btn--secondary ui-btn--lg"
+              >
+                {locale === 'ar' ? 'انضم كمحاضر' : 'Become an Instructor'}
               </Link>
             </div>
 

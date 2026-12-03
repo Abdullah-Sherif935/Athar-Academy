@@ -52,6 +52,7 @@ import { NotFoundPage } from '../../features/public/pages/NotFoundPage';
 import { RegisterPage } from '../../features/public/pages/RegisterPage';
 import { SetPasswordPage } from '../../features/public/pages/SetPasswordPage';
 import { StudentLayout } from '../../features/student/components/StudentLayout';
+import { BecomeInstructorPage } from '../../features/student/pages/BecomeInstructorPage';
 import { CertificatesPage } from '../../features/student/pages/CertificatesPage';
 import { CommunityListPage } from '../../features/student/pages/CommunityListPage';
 import { ConversationPage } from '../../features/student/pages/ConversationPage';
@@ -104,6 +105,7 @@ export function AppRouter() {
           <Route path="messages/:conversationId" element={<ConversationPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="profile" element={<StudentProfilePage />} />
+          <Route path="become-instructor" element={<BecomeInstructorPage />} />
           <Route path="settings" element={<StudentSettingsPage />} />
         </Route>
 

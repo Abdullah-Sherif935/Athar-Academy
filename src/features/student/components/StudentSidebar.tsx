@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Compass,
   ExternalLink,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -29,7 +30,7 @@ interface StudentSidebarProps {
 export function StudentSidebar({ onNavigate, showClose = false }: StudentSidebarProps) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const { user, signOut } = useAuth();
+  const { user, signOut, hasRole } = useAuth();
   const { notifications, conversations, enrollmentRequests, exitDemoMode } = useStudentDemo();
 
   const unreadNotifs = notifications.filter((n) => !n.isRead).length;
@@ -70,6 +71,23 @@ export function StudentSidebar({ onNavigate, showClose = false }: StudentSidebar
       badge: unreadNotifs,
     },
     { to: '/student/profile', label: t('student.nav.profile'), Icon: User, end: false },
+    ...(hasRole('instructor')
+      ? [
+          {
+            to: '/instructor',
+            label: locale === 'ar' ? 'بوابة المحاضر' : 'Instructor Portal',
+            Icon: GraduationCap,
+            end: false,
+          },
+        ]
+      : [
+          {
+            to: '/student/become-instructor',
+            label: locale === 'ar' ? 'انضم كمحاضر' : 'Become an Instructor',
+            Icon: GraduationCap,
+            end: false,
+          },
+        ]),
     { to: '/student/settings', label: t('student.nav.settings'), Icon: Settings, end: false },
   ];
 

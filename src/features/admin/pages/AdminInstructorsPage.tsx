@@ -1,4 +1,4 @@
-import { Check, Copy, Plus, RefreshCw, Search } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Plus, RefreshCw, Search, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../app/providers/AuthProvider';
@@ -14,6 +14,12 @@ import {
   Select,
   Textarea,
 } from '../../../components/ui';
+import {
+  approveInstructorApplication,
+  fetchAllInstructorApplications,
+  rejectInstructorApplication,
+  type InstructorApplicationRecord,
+} from '../../../services/instructorApplicationService';
 import {
   adminUpdateRealInstructor,
   fetchRealInstructors,
@@ -31,6 +37,11 @@ export function AdminInstructorsPage() {
   const isAr = locale === 'ar';
 
   const [instructors, setInstructors] = useState<RealInstructorRecord[]>([]);
+  const [applications, setApplications] = useState<InstructorApplicationRecord[]>([]);
+  const [appBusyId, setAppBusyId] = useState<string | null>(null);
+  const [appBanner, setAppBanner] = useState<string | null>(null);
+  const [rejectModalApp, setRejectModalApp] = useState<InstructorApplicationRecord | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
@@ -59,14 +70,59 @@ export function AdminInstructorsPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
-    const { instructors: rows, error } = await fetchRealInstructors();
-    if (error) {
-      setLoadError(error);
+    const [instRes, appRes] = await Promise.all([
+      fetchRealInstructors(),
+      fetchAllInstructorApplications(),
+    ]);
+    if (instRes.error) {
+      setLoadError(instRes.error);
     } else {
-      setInstructors(rows);
+      setInstructors(instRes.instructors);
+    }
+    if (!appRes.error) {
+      setApplications(appRes.data);
     }
     setLoading(false);
   }, []);
+
+  const pendingApplications = useMemo(
+    () => applications.filter((a) => a.status === 'pending'),
+    [applications],
+  );
+
+  const handleApproveApplication = async (app: InstructorApplicationRecord) => {
+    setAppBusyId(app.id);
+    setAppBanner(null);
+    const res = await approveInstructorApplication(app.id);
+    setAppBusyId(null);
+    if (!res.ok) {
+      setLoadError(res.error ?? (isAr ? 'تعذرت الموافقة على الطلب.' : 'Failed to approve application.'));
+      return;
+    }
+    setAppBanner(
+      isAr
+        ? `تمت الموافقة على ${app.fullNameAr} وتحويل حسابه فورًا إلى محاضر.`
+        : `${app.fullNameEn} has been approved and upgraded to Instructor.`,
+    );
+    await loadData();
+  };
+
+  const handleConfirmRejectApplication = async () => {
+    if (!rejectModalApp) return;
+    setAppBusyId(rejectModalApp.id);
+    const res = await rejectInstructorApplication(rejectModalApp.id, rejectReason);
+    setAppBusyId(null);
+    setRejectModalApp(null);
+    setRejectReason('');
+    if (!res.ok) {
+      setLoadError(res.error ?? (isAr ? 'تعذر رفض الطلب.' : 'Failed to reject application.'));
+      return;
+    }
+    setAppBanner(
+      isAr ? 'تم رفض الطلب وإشعار المتقدم.' : 'Application rejected and applicant notified.',
+    );
+    await loadData();
+  };
 
   useEffect(() => {
     if (user) {
@@ -255,6 +311,175 @@ export function AdminInstructorsPage() {
           </div>
         </Alert>
       ) : null}
+
+      {appBanner ? <Alert variant="success" title={appBanner} /> : null}
+
+      {/* Pending & Recent Instructor Self-Applications */}
+      {applications.length > 0 ? (
+        <Card className="details-stack" style={{ gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <h2 className="text-h3">
+                {isAr ? 'طلبات الانضمام كمحاضر' : 'Instructor Applications'}
+              </h2>
+              {pendingApplications.length > 0 ? (
+                <Badge variant="warning">
+                  {pendingApplications.length} {isAr ? 'بانتظار الموافقة' : 'Pending'}
+                </Badge>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="details-stack" style={{ gap: 12 }}>
+            {applications.map((app) => (
+              <div
+                key={app.id}
+                style={{
+                  padding: 14,
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--border)',
+                  background: 'var(--surface-subtle)',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: 14,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flex: '1 1 280px', minWidth: 0 }}>
+                  {app.avatarUrl ? (
+                    <img
+                      src={app.avatarUrl}
+                      alt={app.fullNameEn}
+                      style={{
+                        width: 56,
+                        height: 56,
+                        borderRadius: '999px',
+                        objectFit: 'cover',
+                        border: '2px solid var(--brand-teal)',
+                        flexShrink: 0,
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className="instructor-avatar accent-badge--teal"
+                      style={{ width: 56, height: 56, flexShrink: 0 }}
+                    >
+                      {(app.fullNameEn || app.fullNameAr).slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+
+                  <div className="details-stack" style={{ gap: 4, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <strong className="text-body">
+                        {isAr ? app.fullNameAr : app.fullNameEn}
+                      </strong>
+                      <Badge
+                        variant={
+                          app.status === 'approved'
+                            ? 'success'
+                            : app.status === 'rejected'
+                              ? 'error'
+                              : 'warning'
+                        }
+                      >
+                        {app.status === 'approved'
+                          ? isAr
+                            ? 'تمت الموافقة'
+                            : 'Approved'
+                          : app.status === 'rejected'
+                            ? isAr
+                              ? 'مرفوض'
+                              : 'Rejected'
+                            : isAr
+                              ? 'قيد المراجعة'
+                              : 'Pending'}
+                      </Badge>
+                    </div>
+                    <div className="text-small" style={{ color: 'var(--brand-blue)', fontWeight: 600 }}>
+                      {isAr ? app.titleAr : app.titleEn}
+                    </div>
+                    {app.email ? (
+                      <div className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                        <bdi className="ltr-inline">{app.email}</bdi>
+                      </div>
+                    ) : null}
+                    {app.bioAr || app.bioEn ? (
+                      <p className="text-small" style={{ color: 'var(--text-secondary)', margin: '4px 0 0' }}>
+                        {isAr ? app.bioAr || app.bioEn : app.bioEn || app.bioAr}
+                      </p>
+                    ) : null}
+                    {app.expertise.length > 0 ? (
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBlockStart: 6 }}>
+                        {app.expertise.map((tag) => (
+                          <Badge key={tag} variant="neutral">
+                            {tag}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+
+                {app.status === 'pending' ? (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={appBusyId === app.id}
+                      onClick={() => void handleApproveApplication(app)}
+                    >
+                      <CheckCircle2 size={15} aria-hidden="true" />{' '}
+                      {appBusyId === app.id
+                        ? '...'
+                        : isAr
+                          ? 'موافقة وتحويل لمحاضر'
+                          : 'Approve & Upgrade'}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={appBusyId === app.id}
+                      onClick={() => {
+                        setRejectModalApp(app);
+                        setRejectReason('');
+                      }}
+                    >
+                      <XCircle size={15} aria-hidden="true" />{' '}
+                      {isAr ? 'رفض' : 'Reject'}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
+      <Modal
+        isOpen={Boolean(rejectModalApp)}
+        onClose={() => setRejectModalApp(null)}
+        title={isAr ? 'رفض طلب الانضمام كمحاضر' : 'Reject Instructor Application'}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRejectModalApp(null)}>
+              {isAr ? 'إلغاء' : 'Cancel'}
+            </Button>
+            <Button variant="primary" onClick={() => void handleConfirmRejectApplication()}>
+              {isAr ? 'تأكيد الرفض' : 'Confirm Rejection'}
+            </Button>
+          </>
+        }
+      >
+        <div className="details-stack" style={{ gap: 10 }}>
+          <Textarea
+            label={isAr ? 'سبب الرفض (اختياري — يُعرض للمتقدم)' : 'Rejection reason (optional — shown to applicant)'}
+            rows={3}
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+          />
+        </div>
+      </Modal>
 
       <Card>
         <div className="admin-filter-bar">
