@@ -35,6 +35,7 @@ export interface AuthContextValue {
   hasRole: (role: AppRole) => boolean;
   getHomeRoute: () => string;
   signIn: (email: string, password: string) => Promise<{ ok: boolean; error?: string; role?: AppRole | null }>;
+  signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
   signUp: (
     fullName: string,
     email: string,
@@ -155,6 +156,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadUserProfileAndRoles],
   );
 
+  const signInWithGoogle = useCallback(async () => {
+    if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: `${window.location.origin}/login`,
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'select_account',
+        },
+      },
+    });
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  }, []);
+
   const signUp = useCallback(async (fullName: string, email: string, password: string) => {
     if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
     const { data, error } = await supabase.auth.signUp({
@@ -217,6 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasRole,
       getHomeRoute,
       signIn,
+      signInWithGoogle,
       signUp,
       signOut,
       resetPassword,
@@ -232,6 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       hasRole,
       getHomeRoute,
       signIn,
+      signInWithGoogle,
       signUp,
       signOut,
       resetPassword,
