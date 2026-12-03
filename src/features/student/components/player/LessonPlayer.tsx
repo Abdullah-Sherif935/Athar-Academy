@@ -1,0 +1,795 @@
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BookmarkCheck,
+  Play,
+  RefreshCw,
+  RotateCcw,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useI18n } from '../../../../app/providers/I18nProvider';
+import { Badge } from '../../../../components/ui';
+import { getSignedResourceUrl } from '../../../../services/lmsService';
+import { extractYouTubeId } from './extractYouTubeId';
+import { formatPlayerTime, PlayerControls } from './PlayerControls';
+import type { PlayerPlaybackState, VideoPlayerAdapter, VideoProvider } from './types';
+import { useYouTubeApi } from './useYouTubeApi';
+import { createYouTubeAdapter } from './YouTubeAdapter';
+import './lesson-player.css';
+
+/**
+ * Minimal vertical edge crop (%) applied symmetrically inside overflow:hidden
+ * to clip any residual YouTube title bar on playback start while keeping
+ * screen-recording lesson content visible (<= 6–8%).
+ */
+export const YOUTUBE_TOP_CROP_PERCENT = 6;
+
+const PLAY_REVEAL_DELAY_MS = 300;
+const PROGRESS_POLL_MS = 250;
+const AUTO_SAVE_INTERVAL_MS = 10000;
+const CONTROLS_IDLE_HIDE_MS = 2500;
+const MIN_DELTA_AUTO_SAVE_SEC = 5;
+const MIN_DELTA_EVENT_SAVE_SEC = 2;
+
+export interface LessonPlayerProps {
+  provider?: VideoProvider;
+  videoRef?: string;
+  posterUrl?: string | null;
+  lessonTitle: string;
+  courseCode?: string;
+  initialSeconds?: number;
+  hasNextLesson?: boolean;
+  onNextLesson?: () => void;
+  onSavePosition?: (seconds: number) => void;
+  onPlaybackTimeChange?: (seconds: number) => void;
+}
+
+export function LessonPlayer({
+  provider = 'youtube',
+  videoRef,
+  posterUrl,
+  lessonTitle,
+  courseCode,
+  initialSeconds = 0,
+  hasNextLesson = false,
+  onNextLesson,
+  onSavePosition,
+  onPlaybackTimeChange,
+}: LessonPlayerProps) {
+  const { t, locale, dir } = useI18n();
+  const isAr = locale === 'ar';
+  const { ensureLoaded } = useYouTubeApi();
+
+  const youtubeId = provider === 'youtube' ? extractYouTubeId(videoRef) : null;
+  const hasPlayableSource = provider === 'youtube' ? Boolean(youtubeId) : Boolean(videoRef?.trim());
+
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const adapterRef = useRef<VideoPlayerAdapter | null>(null);
+
+  const initialSecRef = useRef<number>(Math.max(0, Math.floor(initialSeconds)));
+  const currentSecRef = useRef<number>(Math.max(0, Math.floor(initialSeconds)));
+  const lastSavedSecRef = useRef<number>(Math.max(0, Math.floor(initialSeconds)));
+  const restoredForRef = useRef<string | null>(null);
+  const revealTimerRef = useRef<number | null>(null);
+  const idleTimerRef = useRef<number | null>(null);
+  const clickTimerRef = useRef<number | null>(null);
+  const onSaveRef = useRef(onSavePosition);
+  const onTimeChangeRef = useRef(onPlaybackTimeChange);
+
+  useEffect(() => {
+    onSaveRef.current = onSavePosition;
+    onTimeChangeRef.current = onPlaybackTimeChange;
+  }, [onPlaybackTimeChange, onSavePosition]);
+
+  // Resolved poster URL (supports direct https URL or private Supabase Storage path)
+  const [resolvedPosterUrl, setResolvedPosterUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    const raw = posterUrl?.trim();
+    if (!raw) {
+      setResolvedPosterUrl(null);
+      return;
+    }
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) {
+      setResolvedPosterUrl(raw);
+      return;
+    }
+    void getSignedResourceUrl(raw, 3600).then(({ url }) => {
+      if (active) setResolvedPosterUrl(url ?? null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [posterUrl]);
+
+  const [hasActivated, setHasActivated] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [playbackState, setPlaybackState] = useState<PlayerPlaybackState>('idle');
+  const [isReady, setIsReady] = useState(false);
+  const [coverVisible, setCoverVisible] = useState(true);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [currentTime, setCurrentTime] = useState<number>(Math.max(0, Math.floor(initialSeconds)));
+  const [duration, setDuration] = useState<number>(0);
+  const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(100);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [availableRates, setAvailableRates] = useState<number[]>([0.5, 0.75, 1, 1.25, 1.5, 2]);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lastSavedLabel, setLastSavedLabel] = useState<string | null>(
+    initialSeconds > 0 ? formatPlayerTime(initialSeconds) : null,
+  );
+
+  const isPlaying = playbackState === 'playing';
+  const isEnded = playbackState === 'ended';
+
+  // Reset when lesson video source changes
+  useEffect(() => {
+    const nextSec = Math.max(0, Math.floor(initialSeconds));
+    initialSecRef.current = nextSec;
+    currentSecRef.current = nextSec;
+    lastSavedSecRef.current = nextSec;
+    restoredForRef.current = null;
+    setHasActivated(false);
+    setIsReady(false);
+    setPlaybackState('idle');
+    setCoverVisible(true);
+    setControlsVisible(true);
+    setErrorMsg(null);
+    setDuration(0);
+    setCurrentTime(nextSec);
+    setLastSavedLabel(nextSec > 0 ? formatPlayerTime(nextSec) : null);
+  }, [provider, videoRef]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Late hydration of initialSeconds (e.g. Supabase progress resolves after mount)
+  useEffect(() => {
+    const nextSec = Math.max(0, Math.floor(initialSeconds));
+    initialSecRef.current = nextSec;
+    if (nextSec > 0) {
+      setLastSavedLabel((prev) => prev ?? formatPlayerTime(nextSec));
+      if (!hasActivated) {
+        currentSecRef.current = nextSec;
+        lastSavedSecRef.current = nextSec;
+        setCurrentTime(nextSec);
+      }
+    }
+  }, [hasActivated, initialSeconds]);
+
+  const clearRevealTimer = useCallback(() => {
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  }, []);
+
+  const clearIdleTimer = useCallback(() => {
+    if (idleTimerRef.current !== null) {
+      window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleControlsHide = useCallback(() => {
+    clearIdleTimer();
+    setControlsVisible(true);
+    if (playbackState === 'playing') {
+      idleTimerRef.current = window.setTimeout(() => {
+        setControlsVisible(false);
+      }, CONTROLS_IDLE_HIDE_MS);
+    }
+  }, [clearIdleTimer, playbackState]);
+
+  useEffect(() => {
+    if (playbackState === 'playing') {
+      scheduleControlsHide();
+    } else {
+      clearIdleTimer();
+      setControlsVisible(true);
+    }
+    return clearIdleTimer;
+  }, [clearIdleTimer, playbackState, scheduleControlsHide]);
+
+  const flushPosition = useCallback((minDelta: number, explicitSec?: number) => {
+    const adapter = adapterRef.current;
+    let sec = explicitSec;
+    if (sec === undefined && adapter) {
+      sec = Math.floor(adapter.getCurrentTime());
+    }
+    if (sec === undefined || !Number.isFinite(sec) || sec < 0) return;
+    const rounded = Math.floor(sec);
+    if (Math.abs(rounded - lastSavedSecRef.current) < minDelta) return;
+    lastSavedSecRef.current = rounded;
+    setLastSavedLabel(formatPlayerTime(rounded));
+    onSaveRef.current?.(rounded);
+  }, []);
+
+  // Sync fullscreen state with our wrapper element
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsFullscreen(document.fullscreenElement === wrapperRef.current);
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => document.removeEventListener('fullscreenchange', handleFsChange);
+  }, []);
+
+  // Lazy-mount the provider adapter ONLY after the student clicks Play on the facade
+  useEffect(() => {
+    if (!hasActivated || !hasPlayableSource) return;
+
+    if (provider !== 'youtube') {
+      setErrorMsg(
+        isAr
+          ? 'مزوّد الفيديو المحدد سيُفعَّل قريبًا.'
+          : 'This video provider adapter is not yet configured.',
+      );
+      setPlaybackState('error');
+      setCoverVisible(true);
+      return;
+    }
+
+    if (!youtubeId) return;
+
+    let cancelled = false;
+    setPlaybackState('loading');
+    setIsReady(false);
+    setErrorMsg(null);
+    setCoverVisible(true);
+
+    void ensureLoaded()
+      .then((YT) => {
+        if (cancelled || !mountRef.current) return;
+
+        const adapter = createYouTubeAdapter({
+          YT,
+          mountElement: mountRef.current,
+          videoId: youtubeId,
+          locale,
+          startSeconds: initialSecRef.current,
+        });
+        adapterRef.current = adapter;
+
+        const unsubReady = adapter.on('ready', ({ duration: dur, availableRates: rates, volume: vol, muted }) => {
+          if (cancelled) return;
+          setIsReady(true);
+          if (dur > 0) setDuration(dur);
+          if (rates.length > 0) setAvailableRates(rates);
+          setVolume(vol);
+          setIsMuted(muted);
+
+          const resumeSec = initialSecRef.current;
+          if (resumeSec > 0 && restoredForRef.current !== youtubeId) {
+            restoredForRef.current = youtubeId;
+            adapter.seek(resumeSec);
+            currentSecRef.current = resumeSec;
+            setCurrentTime(resumeSec);
+          }
+          adapter.play();
+        });
+
+        const unsubState = adapter.on('stateChange', ({ state }) => {
+          if (cancelled) return;
+          if (state === 'playing') {
+            setPlaybackState('playing');
+            const dur = adapter.getDuration();
+            if (dur > 0) setDuration(dur);
+            // Keep opaque cover until confirmed PLAYING + short delay so YouTube's
+            // transient start/resume title bar never flashes into view.
+            clearRevealTimer();
+            revealTimerRef.current = window.setTimeout(() => {
+              if (!cancelled) setCoverVisible(false);
+            }, PLAY_REVEAL_DELAY_MS);
+          } else if (state === 'ended') {
+            clearRevealTimer();
+            setCoverVisible(true);
+            setPlaybackState('ended');
+            const dur = Math.floor(adapter.getDuration());
+            if (dur > 0) {
+              flushPosition(1, dur);
+            }
+            // Immediately seek to 0 & pause to suppress YouTube's end-screen suggestions
+            adapter.seek(0);
+            adapter.pause();
+            currentSecRef.current = 0;
+            setCurrentTime(0);
+          } else if (state === 'paused') {
+            clearRevealTimer();
+            setCoverVisible(true);
+            setPlaybackState((prev) => (prev === 'ended' ? 'ended' : 'paused'));
+            flushPosition(MIN_DELTA_EVENT_SAVE_SEC);
+          } else if (state === 'buffering') {
+            setPlaybackState('buffering');
+          }
+        });
+
+        const unsubRate = adapter.on('rateChange', ({ rate }) => {
+          if (!cancelled) setPlaybackRate(rate);
+        });
+
+        const unsubError = adapter.on('error', ({ message }) => {
+          if (cancelled) return;
+          clearRevealTimer();
+          setCoverVisible(true);
+          setIsReady(false);
+          setPlaybackState('error');
+          setErrorMsg(message);
+        });
+
+        // Clean up subscriptions on unmount/re-init
+        const origDestroy = adapter.destroy;
+        adapter.destroy = () => {
+          unsubReady();
+          unsubState();
+          unsubRate();
+          unsubError();
+          origDestroy();
+        };
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCoverVisible(true);
+          setPlaybackState('error');
+          setErrorMsg(
+            isAr
+              ? 'تعذر تحميل مشغل الفيديو. تحقق من الاتصال بالإنترنت وأعد المحاولة.'
+              : 'Failed to load the video player. Please check your connection and retry.',
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      clearRevealTimer();
+      flushPosition(MIN_DELTA_EVENT_SAVE_SEC);
+      adapterRef.current?.destroy();
+      adapterRef.current = null;
+    };
+  }, [clearRevealTimer, ensureLoaded, flushPosition, hasActivated, hasPlayableSource, isAr, locale, provider, reloadNonce, youtubeId]);
+
+  // Progress bar polling (250ms) ONLY while playing; cleared on pause/unmount
+  useEffect(() => {
+    if (!isReady || !isPlaying) return;
+    const id = window.setInterval(() => {
+      const adapter = adapterRef.current;
+      if (!adapter) return;
+      const now = adapter.getCurrentTime();
+      const dur = adapter.getDuration();
+      if (Number.isFinite(now) && now >= 0) {
+        const floored = Math.floor(now);
+        if (floored !== currentSecRef.current) {
+          currentSecRef.current = floored;
+          setCurrentTime(floored);
+          onTimeChangeRef.current?.(floored);
+        }
+      }
+      if (Number.isFinite(dur) && dur > 0) {
+        setDuration(dur);
+      }
+    }, PROGRESS_POLL_MS);
+    return () => window.clearInterval(id);
+  }, [isPlaying, isReady]);
+
+  // Throttled Supabase resume save every 10s while playing
+  useEffect(() => {
+    if (!isReady || !isPlaying) return;
+    const id = window.setInterval(() => {
+      flushPosition(MIN_DELTA_AUTO_SAVE_SEC);
+    }, AUTO_SAVE_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [flushPosition, isPlaying, isReady]);
+
+  // Save on tab hide & beforeunload
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPosition(MIN_DELTA_EVENT_SAVE_SEC);
+      }
+    };
+    const handleBeforeUnload = () => {
+      flushPosition(MIN_DELTA_EVENT_SAVE_SEC);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [flushPosition]);
+
+  // User actions
+  const handleActivateAndPlay = useCallback(() => {
+    if (!hasActivated) {
+      setHasActivated(true);
+      setPlaybackState('loading');
+      return;
+    }
+    const adapter = adapterRef.current;
+    if (!adapter || !isReady) return;
+    if (isEnded) {
+      adapter.seek(0);
+      currentSecRef.current = 0;
+      setCurrentTime(0);
+    }
+    adapter.play();
+  }, [hasActivated, isEnded, isReady]);
+
+  const handleTogglePlay = useCallback(() => {
+    if (!hasActivated) {
+      handleActivateAndPlay();
+      return;
+    }
+    const adapter = adapterRef.current;
+    if (!adapter || !isReady) return;
+
+    if (isPlaying) {
+      // Optimistic cover BEFORE pause takes effect so YouTube's paused overlay never flashes
+      clearRevealTimer();
+      setCoverVisible(true);
+      setPlaybackState('paused');
+      adapter.pause();
+    } else {
+      if (isEnded) {
+        adapter.seek(0);
+        currentSecRef.current = 0;
+        setCurrentTime(0);
+      }
+      adapter.play();
+    }
+    scheduleControlsHide();
+  }, [clearRevealTimer, handleActivateAndPlay, hasActivated, isEnded, isPlaying, isReady, scheduleControlsHide]);
+
+  const handleSeekTo = useCallback(
+    (nextSeconds: number) => {
+      const adapter = adapterRef.current;
+      if (!adapter || !isReady) return;
+      const clamped = Math.max(0, duration > 0 ? Math.min(duration, nextSeconds) : nextSeconds);
+      adapter.seek(clamped);
+      const rounded = Math.floor(clamped);
+      currentSecRef.current = rounded;
+      setCurrentTime(rounded);
+      onTimeChangeRef.current?.(rounded);
+      flushPosition(MIN_DELTA_EVENT_SAVE_SEC, rounded);
+      scheduleControlsHide();
+    },
+    [duration, flushPosition, isReady, scheduleControlsHide],
+  );
+
+  const handleSeekDelta = useCallback(
+    (delta: number) => {
+      handleSeekTo(currentSecRef.current + delta);
+    },
+    [handleSeekTo],
+  );
+
+  const handleToggleMute = useCallback(() => {
+    const adapter = adapterRef.current;
+    if (!adapter || !isReady) return;
+    if (isMuted || volume === 0) {
+      adapter.unMute();
+      setIsMuted(false);
+      if (volume === 0) {
+        adapter.setVolume(80);
+        setVolume(80);
+      }
+    } else {
+      adapter.mute();
+      setIsMuted(true);
+    }
+    scheduleControlsHide();
+  }, [isMuted, isReady, scheduleControlsHide, volume]);
+
+  const handleVolumeChange = useCallback(
+    (nextVol: number) => {
+      const adapter = adapterRef.current;
+      if (!adapter || !isReady) return;
+      const clamped = Math.max(0, Math.min(100, nextVol));
+      adapter.setVolume(clamped);
+      setVolume(clamped);
+      if (clamped === 0) {
+        adapter.mute();
+        setIsMuted(true);
+      } else if (isMuted) {
+        adapter.unMute();
+        setIsMuted(false);
+      }
+      scheduleControlsHide();
+    },
+    [isMuted, isReady, scheduleControlsHide],
+  );
+
+  const handleRateChange = useCallback(
+    (rate: number) => {
+      const adapter = adapterRef.current;
+      if (!adapter || !isReady) return;
+      if (!availableRates.includes(rate)) return;
+      adapter.setRate(rate);
+      setPlaybackRate(rate);
+      scheduleControlsHide();
+    },
+    [availableRates, isReady, scheduleControlsHide],
+  );
+
+  const handleToggleFullscreen = useCallback(async () => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    try {
+      if (document.fullscreenElement === el) {
+        await document.exitFullscreen();
+      } else if (el.requestFullscreen) {
+        await el.requestFullscreen();
+      }
+    } catch {
+      // ignore unsupported fullscreen environments (e.g. iOS Safari inline)
+    }
+    scheduleControlsHide();
+  }, [scheduleControlsHide]);
+
+  // Single-click = play/pause, double-click = fullscreen of our wrapper
+  const handleShieldClick = () => {
+    scheduleControlsHide();
+    if (clickTimerRef.current !== null) {
+      window.clearTimeout(clickTimerRef.current);
+      clickTimerRef.current = null;
+      void handleToggleFullscreen();
+      return;
+    }
+    clickTimerRef.current = window.setTimeout(() => {
+      clickTimerRef.current = null;
+      handleTogglePlay();
+    }, 210);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (clickTimerRef.current !== null) {
+        window.clearTimeout(clickTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Keyboard shortcuts on our wrapper (since YouTube disablekb=1)
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const tag = (event.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    const key = event.key;
+    if (key === ' ' || key.toLowerCase() === 'k') {
+      event.preventDefault();
+      handleTogglePlay();
+    } else if (key === 'ArrowRight') {
+      event.preventDefault();
+      handleSeekDelta(10);
+    } else if (key === 'ArrowLeft') {
+      event.preventDefault();
+      handleSeekDelta(-10);
+    } else if (key === 'ArrowUp') {
+      event.preventDefault();
+      handleVolumeChange(volume + 10);
+    } else if (key === 'ArrowDown') {
+      event.preventDefault();
+      handleVolumeChange(volume - 10);
+    } else if (key.toLowerCase() === 'm') {
+      event.preventDefault();
+      handleToggleMute();
+    } else if (key.toLowerCase() === 'f') {
+      event.preventDefault();
+      void handleToggleFullscreen();
+    }
+  };
+
+  // Fallback for non-video lessons (reading / practice without a video)
+  if (!hasPlayableSource) {
+    return (
+      <div className="video-placeholder" role="region" aria-label={t('student.classroom.videoTitle')}>
+        <Badge variant="teal">{t('student.classroom.videoBadge')}</Badge>
+        <div className="video-placeholder__play" aria-hidden="true">
+          <Play size={30} />
+        </div>
+        <div className="text-h3" style={{ color: 'var(--text-on-brand)' }}>
+          {lessonTitle}
+        </div>
+        <p className="text-small" style={{ color: 'rgba(248, 250, 252, 0.8)', maxWidth: '52ch' }}>
+          {t('student.classroom.videoSubtitle')}
+        </p>
+      </div>
+    );
+  }
+
+  const NextArrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
+  const cropStyle = {
+    '--yt-crop-pct': `${YOUTUBE_TOP_CROP_PERCENT}%`,
+  } as React.CSSProperties;
+
+  return (
+    <div
+      ref={wrapperRef}
+      className="athar-lp"
+      role="region"
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      onMouseMove={scheduleControlsHide}
+      aria-label={
+        isAr
+          ? `مشغل أكاديمية أثر التعليمي: ${lessonTitle}`
+          : `ATHAR ACADEMY Learning Player: ${lessonTitle}`
+      }
+    >
+      {/* Branded Top Bar */}
+      <div className="athar-lp__header">
+        <div className="athar-lp__brand">
+          <span className="athar-lp__brand-dot" aria-hidden="true" />
+          <span className="athar-lp__brand-label">ATHAR PLAYER</span>
+          <span className="athar-lp__title" title={lessonTitle}>
+            {lessonTitle}
+          </span>
+        </div>
+        <div className="athar-lp__header-meta">
+          {courseCode ? (
+            <span className="athar-lp__pill athar-lp__pill--code">
+              <bdi className="ltr-inline">{courseCode}</bdi>
+            </span>
+          ) : null}
+          {lastSavedLabel ? (
+            <span className="athar-lp__pill">
+              <BookmarkCheck size={13} aria-hidden="true" />
+              <span>
+                {isAr ? `محفوظ عند ${lastSavedLabel}` : `Saved at ${lastSavedLabel}`}
+              </span>
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* 16:9 Stage with Facade, Non-Interactive Iframe, Click Shield & State-Driven Cover */}
+      <div className="athar-lp__stage" style={cropStyle}>
+        {/*
+          Overlaying the YouTube player may conflict with YouTube's embedded-player policy;
+          this is an accepted risk for the MVP, to be replaced by self-hosted HLS (see VideoProvider).
+        */}
+        {hasActivated ? (
+          <div className="athar-lp__iframe-crop" aria-hidden="true">
+            <div ref={mountRef} className="athar-lp__mount" />
+          </div>
+        ) : null}
+
+        {/* Transparent Click-Capture Shield (blocks hover/clicks on iframe; single-click=play/pause, double-click=fullscreen) */}
+        {hasActivated && !errorMsg && !isEnded ? (
+          <div
+            className="athar-lp__shield"
+            onClick={handleShieldClick}
+            role="presentation"
+          />
+        ) : null}
+
+        {/* State-Driven Opaque Cover (Facade on initial load, dark cover on pause/buffer/ended) */}
+        <div
+          className={`athar-lp__cover${coverVisible ? ' athar-lp__cover--visible' : ''}`}
+          aria-hidden={!coverVisible}
+        >
+          {resolvedPosterUrl ? (
+            <img
+              src={resolvedPosterUrl}
+              alt=""
+              className="athar-lp__poster-img"
+              draggable={false}
+            />
+          ) : null}
+          <div className="athar-lp__cover-scrim" />
+
+          {/* Error State */}
+          {errorMsg ? (
+            <div className="athar-lp__cover-content" role="alert">
+              <AlertTriangle size={32} style={{ color: '#fbbf24' }} aria-hidden="true" />
+              <div className="athar-lp__cover-title">{errorMsg}</div>
+              <button
+                type="button"
+                className="athar-lp__cta athar-lp__cta--primary"
+                onClick={() => {
+                  setErrorMsg(null);
+                  setReloadNonce((n) => n + 1);
+                }}
+              >
+                <RefreshCw size={16} aria-hidden="true" />
+                <span>{isAr ? 'إعادة المحاولة' : 'Retry'}</span>
+              </button>
+            </div>
+          ) : playbackState === 'loading' || (playbackState === 'buffering' && !isReady) ? (
+            /* Loading State */
+            <div className="athar-lp__cover-content" role="status" aria-live="polite">
+              <div className="athar-lp__spinner" aria-hidden="true" />
+              <span className="athar-lp__cover-sub">
+                {isAr ? 'جارٍ تجهيز فيديو الدرس...' : 'Preparing lesson video...'}
+              </span>
+            </div>
+          ) : isEnded ? (
+            /* Ended State: Replay / Next Lesson (no YouTube end screen) */
+            <div className="athar-lp__cover-content">
+              <span className="athar-lp__pill">
+                {isAr ? 'انتهى الدرس' : 'Lesson Finished'}
+              </span>
+              <div className="athar-lp__cover-title">{lessonTitle}</div>
+              <div className="athar-lp__ended-actions">
+                <button
+                  type="button"
+                  className="athar-lp__cta athar-lp__cta--secondary"
+                  onClick={handleTogglePlay}
+                >
+                  <RotateCcw size={16} aria-hidden="true" />
+                  <span>{isAr ? 'إعادة المشاهدة' : 'Replay'}</span>
+                </button>
+                {hasNextLesson && onNextLesson ? (
+                  <button
+                    type="button"
+                    className="athar-lp__cta athar-lp__cta--primary"
+                    onClick={onNextLesson}
+                  >
+                    <span>{isAr ? 'الدرس التالي' : 'Next Lesson'}</span>
+                    <NextArrow size={16} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            /* Initial Facade or Paused State */
+            <div className="athar-lp__cover-content">
+              <button
+                type="button"
+                className="athar-lp__big-play"
+                onClick={handleTogglePlay}
+                aria-label={
+                  hasActivated
+                    ? isAr
+                      ? 'متابعة تشغيل الدرس'
+                      : 'Resume lesson video'
+                    : isAr
+                      ? 'تشغيل فيديو الدرس'
+                      : 'Play lesson video'
+                }
+              >
+                <Play size={30} fill="currentColor" aria-hidden="true" />
+              </button>
+              <div className="athar-lp__cover-title">{lessonTitle}</div>
+              <div className="athar-lp__cover-sub">
+                {hasActivated
+                  ? isAr
+                    ? 'الفيديو متوقف مؤقتًا · اضغط للمتابعة'
+                    : 'Paused · Click to resume'
+                  : currentTime > 0
+                    ? isAr
+                      ? `متابعة من ${formatPlayerTime(currentTime)}`
+                      : `Resume from ${formatPlayerTime(currentTime)}`
+                    : isAr
+                      ? 'اضغط لبدء مشاهدة الدرس'
+                      : 'Click to start watching'}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Branded Custom Controls Bar */}
+      <PlayerControls
+        isAr={isAr}
+        isReady={isReady}
+        isPlaying={isPlaying}
+        visible={controlsVisible || !isPlaying}
+        currentTime={currentTime}
+        duration={duration}
+        isMuted={isMuted}
+        volume={volume}
+        playbackRate={playbackRate}
+        availableRates={availableRates}
+        isFullscreen={isFullscreen}
+        onTogglePlay={handleTogglePlay}
+        onSeekTo={handleSeekTo}
+        onSeekDelta={handleSeekDelta}
+        onToggleMute={handleToggleMute}
+        onVolumeChange={handleVolumeChange}
+        onRateChange={handleRateChange}
+        onToggleFullscreen={() => void handleToggleFullscreen()}
+        onInteract={scheduleControlsHide}
+      />
+    </div>
+  );
+}

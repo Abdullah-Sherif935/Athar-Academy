@@ -42,9 +42,11 @@ export interface YTPlayerOptions {
   playerVars?: {
     autoplay?: 0 | 1;
     controls?: 0 | 1;
+    disablekb?: 0 | 1;
     enablejsapi?: 0 | 1;
     fs?: 0 | 1;
     hl?: string;
+    iv_load_policy?: 1 | 3;
     modestbranding?: 0 | 1;
     origin?: string;
     playsinline?: 0 | 1;

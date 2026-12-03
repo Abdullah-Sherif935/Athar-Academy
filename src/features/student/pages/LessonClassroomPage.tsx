@@ -120,10 +120,19 @@ export function LessonClassroomPage() {
             </Alert>
           ) : (
             <AtharVideoPlayer
+              provider={currentLesson.videoProvider}
               videoId={currentLesson.videoSourceId}
+              videoRef={currentLesson.videoRef || currentLesson.videoSourceId || currentLesson.videoUrl}
+              posterUrl={currentLesson.posterUrl}
               lessonTitle={currentLesson.title[locale]}
               courseCode={course.code}
               initialSeconds={savedSeconds}
+              hasNextLesson={Boolean(nextId && nextUnlocked)}
+              onNextLesson={() => {
+                if (nextId && nextUnlocked) {
+                  navigate(`/student/courses/${course.slug}/lessons/${nextId}`);
+                }
+              }}
               onPlaybackTimeChange={(sec) => {
                 setPositionInput(String(sec));
               }}
@@ -235,42 +244,42 @@ export function LessonClassroomPage() {
           <Card className="details-stack" style={{ gap: 12 }}>
             <h2 className="text-h3">{t('student.classroom.resourcesTitle')}</h2>
             <ul className="benefit-list">
-                {(currentLesson.lessonResources ?? [])
-                  .filter((res) => !res.isHiddenByAdmin)
-                  .map((res) => (
-                    <li
-                      key={res.id}
-                      className="benefit-list__item"
-                      style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <FileText size={16} style={{ color: 'var(--brand-teal)' }} aria-hidden="true" />
-                        <span>{res.title[locale]}</span>
-                        <Badge variant="teal">{res.type.toUpperCase()}</Badge>
-                      </div>
-                      <Button
-                        variant="tertiary"
-                        size="sm"
-                        onClick={async () => {
-                          const target = res.fileNameOrUrl?.trim();
-                          if (target?.startsWith('http://') || target?.startsWith('https://')) {
-                            window.open(target, '_blank', 'noopener,noreferrer');
+              {(currentLesson.lessonResources ?? [])
+                .filter((res) => !res.isHiddenByAdmin)
+                .map((res) => (
+                  <li
+                    key={res.id}
+                    className="benefit-list__item"
+                    style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <FileText size={16} style={{ color: 'var(--brand-teal)' }} aria-hidden="true" />
+                      <span>{res.title[locale]}</span>
+                      <Badge variant="teal">{res.type.toUpperCase()}</Badge>
+                    </div>
+                    <Button
+                      variant="tertiary"
+                      size="sm"
+                      onClick={async () => {
+                        const target = res.fileNameOrUrl?.trim();
+                        if (target?.startsWith('http://') || target?.startsWith('https://')) {
+                          window.open(target, '_blank', 'noopener,noreferrer');
+                          return;
+                        }
+                        if (target?.includes('/')) {
+                          const { url } = await getSignedResourceUrl(target, 300);
+                          if (url) {
+                            window.open(url, '_blank', 'noopener,noreferrer');
                             return;
                           }
-                          if (target?.includes('/')) {
-                            const { url } = await getSignedResourceUrl(target, 300);
-                            if (url) {
-                              window.open(url, '_blank', 'noopener,noreferrer');
-                              return;
-                            }
-                          }
-                          setResourceAlert(true);
-                        }}
-                      >
-                        <Download size={14} aria-hidden="true" /> {t('student.classroom.downloadDemo')}
-                      </Button>
-                    </li>
-                  ))}
+                        }
+                        setResourceAlert(true);
+                      }}
+                    >
+                      <Download size={14} aria-hidden="true" /> {t('student.classroom.downloadDemo')}
+                    </Button>
+                  </li>
+                ))}
               {course.resources.map((res) => (
                 <li
                   key={res.id}

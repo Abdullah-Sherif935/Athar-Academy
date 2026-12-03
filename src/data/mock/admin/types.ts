@@ -95,6 +95,8 @@ export interface LessonRevisionDraft {
   videoProvider: VideoProviderType;
   videoUrl?: string;
   videoSourceId: string;
+  videoRef?: string;
+  posterUrl?: string;
   materialsNote: BilingualText;
   lessonResources: LessonResourceItem[];
   isPreview: boolean;
@@ -178,6 +180,8 @@ export interface PlatformLesson {
   videoProvider: VideoProviderType;
   videoUrl?: string;
   videoSourceId: string;
+  videoRef?: string;
+  posterUrl?: string;
   materialsNote: BilingualText;
   resources: CourseResource[];
   lessonResources?: LessonResourceItem[];

@@ -62,7 +62,12 @@ export function parseYouTubeUrl(raw: string): YouTubeParseResult {
     const segments = parsed.pathname.split('/').filter(Boolean);
     if (segments[0] === 'watch') {
       candidateId = parsed.searchParams.get('v');
-    } else if (segments[0] === 'embed' || segments[0] === 'shorts') {
+    } else if (
+      segments[0] === 'embed' ||
+      segments[0] === 'shorts' ||
+      segments[0] === 'live' ||
+      segments[0] === 'v'
+    ) {
       candidateId = segments[1] ?? null;
     } else {
       return { ok: false, errorKey: 'missing_id' };

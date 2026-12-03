@@ -1,0 +1,464 @@
+/* ============================================================================
+   ATHAR ACADEMY — Branded Lesson Player (Facade + State-Driven Cover + Controls)
+   Brand tokens: Deep Navy #142B4A · Brand Blue #2563EB · Brand Teal #16B8A6
+   ============================================================================ */
+
+.athar-lp {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: var(--radius-lg, 14px);
+  overflow: hidden;
+  background: var(--brand-navy, #142b4a);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px rgba(11, 18, 32, 0.22);
+  color: #f8fafc;
+  user-select: none;
+}
+
+.athar-lp:focus-visible {
+  outline: 2px solid var(--brand-blue, #2563eb);
+  outline-offset: 2px;
+}
+
+.athar-lp:fullscreen {
+  border-radius: 0;
+  border: none;
+  background: #0b1220;
+  justify-content: center;
+}
+
+/* Branded Header */
+.athar-lp__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--brand-navy, #142b4a);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-wrap: wrap;
+}
+
+.athar-lp__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.athar-lp__brand-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--brand-teal, #16b8a6);
+  box-shadow: 0 0 0 3px rgba(22, 184, 166, 0.22);
+  flex-shrink: 0;
+}
+
+.athar-lp__brand-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand-teal, #16b8a6);
+  white-space: nowrap;
+}
+
+.athar-lp__title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.athar-lp__header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.athar-lp__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: rgba(22, 184, 166, 0.16);
+  color: #5eead4;
+  border: 1px solid rgba(22, 184, 166, 0.35);
+}
+
+.athar-lp__pill--code {
+  background: rgba(37, 99, 235, 0.22);
+  color: #93c5fd;
+  border-color: rgba(37, 99, 235, 0.45);
+}
+
+/* 16:9 Video Stage */
+.athar-lp__stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b1220;
+  overflow: hidden;
+}
+
+.athar-lp:fullscreen .athar-lp__stage {
+  flex: 1 1 auto;
+  max-height: calc(100vh - 116px);
+}
+
+/* Non-interactive iframe wrapper with minimal configurable top/bottom crop */
+.athar-lp__iframe-crop {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(-1 * var(--yt-crop-pct, 6%));
+  height: calc(100% + 2 * var(--yt-crop-pct, 6%));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.athar-lp__mount,
+.athar-lp__mount iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+
+/* Transparent click-capture shield over iframe */
+.athar-lp__shield {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: pointer;
+  background: transparent;
+}
+
+/* State-driven opaque cover (facade, pause, buffering, ended, error) */
+.athar-lp__cover {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.32), transparent 55%),
+    radial-gradient(circle at 80% 80%, rgba(22, 184, 166, 0.22), transparent 55%),
+    linear-gradient(145deg, #0b1220 0%, #142b4a 100%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.24s ease, visibility 0.24s ease;
+}
+
+.athar-lp__cover--visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.athar-lp__poster-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+.athar-lp__cover-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(11, 18, 32, 0.52) 0%,
+    rgba(11, 18, 32, 0.72) 100%
+  );
+  z-index: 1;
+}
+
+.athar-lp__cover-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  max-width: 90%;
+}
+
+.athar-lp__big-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: var(--brand-blue, #2563eb);
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.45);
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.athar-lp__big-play:hover {
+  background: #1d4ed8;
+  transform: scale(1.06);
+}
+
+.athar-lp__big-play:focus-visible {
+  outline: 3px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+.athar-lp__cover-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #f8fafc;
+  max-width: 44ch;
+  line-height: 1.45;
+}
+
+.athar-lp__cover-sub {
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.athar-lp__ended-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.athar-lp__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.athar-lp__cta--primary {
+  background: var(--brand-blue, #2563eb);
+  color: #ffffff;
+}
+
+.athar-lp__cta--primary:hover {
+  background: #1d4ed8;
+}
+
+.athar-lp__cta--secondary {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #f8fafc;
+}
+
+.athar-lp__cta--secondary:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.athar-lp__spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 3px solid rgba(22, 184, 166, 0.25);
+  border-top-color: var(--brand-teal, #16b8a6);
+  animation: athar-lp-spin 0.8s linear infinite;
+}
+
+@keyframes athar-lp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Custom Controls Bar */
+.athar-lp__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  background: #0f213a;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  transition: opacity 0.22s ease;
+}
+
+.athar-lp__controls--hidden {
+  opacity: 0.22;
+}
+
+.athar-lp__controls--hidden:hover,
+.athar-lp__controls--hidden:focus-within {
+  opacity: 1;
+}
+
+.athar-lp__timeline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  direction: ltr;
+}
+
+.athar-lp__time {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+  min-width: 42px;
+  text-align: center;
+}
+
+.athar-lp__scrubber {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 6px;
+  accent-color: var(--brand-teal, #16b8a6);
+  cursor: pointer;
+}
+
+.athar-lp__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.athar-lp__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.athar-lp__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  min-width: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.athar-lp__btn:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.28);
+  border-color: rgba(37, 99, 235, 0.6);
+}
+
+.athar-lp__btn:focus-visible,
+.athar-lp__speed:focus-visible,
+.athar-lp__scrubber:focus-visible,
+.athar-lp__volume-slider:focus-visible,
+.athar-lp__cta:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.athar-lp__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.athar-lp__btn--primary {
+  background: var(--brand-blue, #2563eb);
+  border-color: var(--brand-blue, #2563eb);
+  color: #ffffff;
+}
+
+.athar-lp__btn--primary:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.athar-lp__volume-slider {
+  width: 72px;
+  height: 5px;
+  accent-color: var(--brand-blue, #2563eb);
+  cursor: pointer;
+}
+
+.athar-lp__speed {
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--brand-navy, #142b4a);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Mobile touch targets >= 44px */
+@media (max-width: 640px) {
+  .athar-lp__header,
+  .athar-lp__controls {
+    padding-inline: 10px;
+  }
+
+  .athar-lp__btn,
+  .athar-lp__speed {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .athar-lp__volume-slider {
+    width: 56px;
+  }
+
+  .athar-lp__big-play {
+    width: 64px;
+    height: 64px;
+  }
+
+  .athar-lp__cover-title {
+    font-size: 0.94rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .athar-lp__cover,
+  .athar-lp__controls,
+  .athar-lp__big-play,
+  .athar-lp__btn,
+  .athar-lp__cta {
+    transition: none;
+  }
+
+  .athar-lp__spinner {
+    animation: none;
+  }
+}

@@ -199,6 +199,8 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
       videoProvider: l.video_provider ?? 'youtube_unlisted',
       videoUrl: l.video_url ?? undefined,
       videoSourceId: l.video_source_id ?? '',
+      videoRef: l.video_ref ?? l.video_source_id ?? l.video_url ?? undefined,
+      posterUrl: l.poster_url ?? undefined,
       materialsNote: { ar: l.materials_note_ar ?? '', en: l.materials_note_en ?? '' },
       resources: [],
       lessonResources: resourcesByLessonId.get(l.id) ?? [],
@@ -1090,4 +1092,100 @@ export async function getSignedCommunityAttachmentUrl(storagePath: string, expir
     .from('community-attachments')
     .createSignedUrl(storagePath, expiresInSeconds);
   return { url: data?.signedUrl ?? null, error };
+}
+
+const POSTER_ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const POSTER_MAX_BYTES = 10 * 1024 * 1024;
+
+function cropImageTo16x9Jpeg(file: File): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const targetRatio = 16 / 9;
+        const srcRatio = img.width / img.height;
+        let sx = 0;
+        let sy = 0;
+        let sw = img.width;
+        let sh = img.height;
+
+        if (srcRatio > targetRatio) {
+          sw = Math.round(img.height * targetRatio);
+          sx = Math.round((img.width - sw) / 2);
+        } else if (srcRatio < targetRatio) {
+          sh = Math.round(img.width / targetRatio);
+          sy = Math.round((img.height - sh) / 2);
+        }
+
+        const outW = Math.min(1280, sw);
+        const outH = Math.round(outW / targetRatio);
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas context unavailable'));
+          return;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+        canvas.toBlob(
+          (blob) => {
+            if (blob) resolve(blob);
+            else reject(new Error('Failed to encode 16:9 poster image'));
+          },
+          'image/jpeg',
+          0.86,
+        );
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Invalid image file'));
+    };
+    img.src = objectUrl;
+  });
+}
+
+export async function uploadLessonPosterFile(courseId: string, file: File) {
+  if (!supabase) return { path: null, error: new Error('Supabase not configured') };
+  if (file.size > POSTER_MAX_BYTES) {
+    return { path: null, error: new Error('Poster image exceeds 10 MB limit') };
+  }
+  if (!POSTER_ALLOWED_MIME.has(file.type)) {
+    return { path: null, error: new Error('Only JPG, PNG, or WebP images are supported') };
+  }
+
+  let croppedBlob: Blob;
+  try {
+    croppedBlob = await cropImageTo16x9Jpeg(file);
+  } catch (err) {
+    return { path: null, error: err instanceof Error ? err : new Error('Poster crop failed') };
+  }
+
+  const path = `${courseId}/posters/${Date.now()}-poster.jpg`;
+  const { error } = await supabase.storage.from('course-resources').upload(path, croppedBlob, {
+    upsert: false,
+    contentType: 'image/jpeg',
+  });
+  return { path: error ? null : path, error };
+}
+
+export async function updateLessonPosterAndRef(
+  lessonId: string,
+  posterUrl: string | null | undefined,
+  videoRef: string | null | undefined,
+) {
+  if (!supabase || !isUuid(lessonId)) return { error: null };
+  const patch: Record<string, string | null> = {};
+  if (posterUrl !== undefined) patch.poster_url = posterUrl;
+  if (videoRef !== undefined) patch.video_ref = videoRef;
+  if (Object.keys(patch).length === 0) return { error: null };
+
+  const { error } = await supabase.from('lessons').update(patch).eq('id', lessonId);
+  return { error };
 }
