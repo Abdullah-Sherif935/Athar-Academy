@@ -109,23 +109,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    void refreshAuth();
+    let active = true;
+    let loadedUserId: string | null = null;
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return;
       setSession(nextSession);
       if (nextSession?.user) {
-        void loadUserProfileAndRoles(nextSession.user.id);
+        const uid = nextSession.user.id;
+        if (loadedUserId !== uid) {
+          setIsLoading(true);
+        }
+        void loadUserProfileAndRoles(uid).finally(() => {
+          if (!active) return;
+          loadedUserId = uid;
+          setIsLoading(false);
+        });
       } else {
+        loadedUserId = null;
         setProfile(null);
         setRoles([]);
+        setIsLoading(false);
       }
-      setIsLoading(false);
     });
 
     return () => {
+      active = false;
       sub.subscription.unsubscribe();
     };
-  }, [loadUserProfileAndRoles, refreshAuth]);
+  }, [loadUserProfileAndRoles]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
