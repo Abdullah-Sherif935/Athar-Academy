@@ -19,7 +19,14 @@ interface RegisterErrors {
 export function RegisterPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const { signUp, signInWithGoogle, user, primaryRole, isLoading } = useAuth();
+  const {
+    signUp,
+    signInWithGoogle,
+    signInWithGoogleIdToken,
+    user,
+    primaryRole,
+    isLoading,
+  } = useAuth();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -36,6 +43,24 @@ export function RegisterPage() {
       navigate(getHomeRouteForRole(primaryRole), { replace: true });
     }
   }, [isLoading, navigate, primaryRole, user]);
+
+  const handleGoogleIdToken = async (token: string, rawNonce: string) => {
+    setErrors({});
+    setSubmitting(true);
+    const res = await signInWithGoogleIdToken(token, rawNonce);
+    setSubmitting(false);
+    if (!res.ok) {
+      setErrors({
+        form:
+          res.error ??
+          (locale === 'ar'
+            ? 'تعذر التسجيل بحساب Google حاليًا.'
+            : 'Unable to sign up with Google right now.'),
+      });
+      return;
+    }
+    navigate(getHomeRouteForRole(res.role ?? 'student'), { replace: true });
+  };
 
   const handleGoogleSignUp = async () => {
     setErrors({});
@@ -115,13 +140,15 @@ export function RegisterPage() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <GoogleAuthButton
+              mode="signup"
               label={
                 locale === 'ar'
                   ? 'إنشاء حساب طالب عبر Google'
                   : 'Sign up as Student with Google'
               }
               disabled={submitting}
-              onClick={() => void handleGoogleSignUp()}
+              onIdToken={(token, nonce) => void handleGoogleIdToken(token, nonce)}
+              onFallbackOAuth={() => void handleGoogleSignUp()}
             />
             <AuthDivider label={locale === 'ar' ? 'أو بالبريد الإلكتروني' : 'or with email'} />
           </div>

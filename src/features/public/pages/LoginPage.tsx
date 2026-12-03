@@ -10,7 +10,15 @@ import { AuthDivider, GoogleAuthButton } from '../components/GoogleAuthButton';
 export function LoginPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
-  const { signIn, signInWithGoogle, resetPassword, user, primaryRole, isLoading } = useAuth();
+  const {
+    signIn,
+    signInWithGoogle,
+    signInWithGoogleIdToken,
+    resetPassword,
+    user,
+    primaryRole,
+    isLoading,
+  } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,6 +43,24 @@ export function LoginPage() {
         setErrors({ form: decodeURIComponent(oauthErr.replace(/\+/g, ' ')) });
       }
     }, []);
+
+    const handleGoogleIdToken = async (token: string, rawNonce: string) => {
+      setErrors({});
+      setSubmitting(true);
+      const res = await signInWithGoogleIdToken(token, rawNonce);
+      setSubmitting(false);
+      if (!res.ok) {
+        setErrors({
+          form:
+            res.error ??
+            (locale === 'ar'
+              ? 'تعذر تسجيل الدخول بحساب Google حاليًا.'
+              : 'Unable to sign in with Google right now.'),
+        });
+        return;
+      }
+      navigate(getHomeRouteForRole(res.role ?? 'student'), { replace: true });
+    };
 
     const handleGoogleSignIn = async () => {
       setErrors({});
@@ -112,9 +138,11 @@ export function LoginPage() {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <GoogleAuthButton
+                mode="signin"
                 label={locale === 'ar' ? 'المتابعة باستخدام Google' : 'Continue with Google'}
                 disabled={submitting}
-                onClick={() => void handleGoogleSignIn()}
+                onIdToken={(token, nonce) => void handleGoogleIdToken(token, nonce)}
+                onFallbackOAuth={() => void handleGoogleSignIn()}
               />
               <AuthDivider label={locale === 'ar' ? 'أو بالبريد الإلكتروني' : 'or with email'} />
             </div>
