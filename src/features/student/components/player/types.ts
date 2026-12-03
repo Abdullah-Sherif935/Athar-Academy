@@ -27,6 +27,7 @@ export interface VideoPlayerAdapter {
   mute: () => void;
   unMute: () => void;
   isMuted: () => boolean;
+  setCaptionsEnabled: (enabled: boolean) => void;
   getVolume: () => number;
   getCurrentTime: () => number;
   getDuration: () => number;

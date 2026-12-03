@@ -116,6 +116,7 @@ export function LessonPlayer({
   const [volume, setVolume] = useState(100);
   const [playbackRate, setPlaybackRate] = useState(1);
   const [availableRates, setAvailableRates] = useState<number[]>([0.5, 0.75, 1, 1.25, 1.5, 2]);
+  const [captionsEnabled, setCaptionsEnabled] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [lastSavedLabel, setLastSavedLabel] = useState<string | null>(
@@ -510,6 +511,17 @@ export function LessonPlayer({
     [availableRates, isReady, scheduleControlsHide],
   );
 
+  const handleToggleCaptions = useCallback(() => {
+    const adapter = adapterRef.current;
+    if (!adapter || !isReady) return;
+    setCaptionsEnabled((prev) => {
+      const next = !prev;
+      adapter.setCaptionsEnabled(next);
+      return next;
+    });
+    scheduleControlsHide();
+  }, [isReady, scheduleControlsHide]);
+
   const handleToggleFullscreen = useCallback(async () => {
     const el = wrapperRef.current;
     if (!el) return;
@@ -572,6 +584,9 @@ export function LessonPlayer({
     } else if (key.toLowerCase() === 'm') {
       event.preventDefault();
       handleToggleMute();
+    } else if (key.toLowerCase() === 'c') {
+      event.preventDefault();
+      handleToggleCaptions();
     } else if (key.toLowerCase() === 'f') {
       event.preventDefault();
       void handleToggleFullscreen();
@@ -780,6 +795,7 @@ export function LessonPlayer({
         volume={volume}
         playbackRate={playbackRate}
         availableRates={availableRates}
+        captionsEnabled={captionsEnabled}
         isFullscreen={isFullscreen}
         onTogglePlay={handleTogglePlay}
         onSeekTo={handleSeekTo}
@@ -787,6 +803,7 @@ export function LessonPlayer({
         onToggleMute={handleToggleMute}
         onVolumeChange={handleVolumeChange}
         onRateChange={handleRateChange}
+        onToggleCaptions={handleToggleCaptions}
         onToggleFullscreen={() => void handleToggleFullscreen()}
         onInteract={scheduleControlsHide}
       />

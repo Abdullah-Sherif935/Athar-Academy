@@ -30,6 +30,9 @@ export interface YTPlayerInstance {
   setPlaybackRate: (suggestedRate: number) => void;
   getPlaybackRate: () => number;
   getAvailablePlaybackRates: () => number[];
+  unloadModule?: (moduleName: string) => void;
+  loadModule?: (moduleName: string) => void;
+  setOption?: (moduleName: string, option: string, value: unknown) => void;
   destroy: () => void;
   getIframe: () => HTMLIFrameElement;
 }
@@ -41,6 +44,7 @@ export interface YTPlayerOptions {
   videoId: string;
   playerVars?: {
     autoplay?: 0 | 1;
+    cc_load_policy?: 0 | 1;
     controls?: 0 | 1;
     disablekb?: 0 | 1;
     enablejsapi?: 0 | 1;

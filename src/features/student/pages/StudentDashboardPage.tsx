@@ -1,5 +1,6 @@
 import { Award, BookOpen, Calendar, CheckCircle2, Mail, MessageSquare } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../../app/providers/AuthProvider';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { Badge, Card } from '../../../components/ui';
 import { getCourseBySlug } from '../../../data/mock';
@@ -12,6 +13,7 @@ import { useStudentDemo } from '../context/StudentDemoContext';
 
 export function StudentDashboardPage() {
   const { t, locale } = useI18n();
+  const { user } = useAuth();
   const { profile, enrolledCourses, getCourseProgress, posts, conversations, certificates } =
     useStudentDemo();
 
@@ -33,7 +35,7 @@ export function StudentDashboardPage() {
       <StudentWelcomeCard profile={profile} overallPercent={overallPercent} />
 
       {/* Stats */}
-      <div className="grid-4">
+      <div className="student-stats-grid">
         <LearningStatCard
           icon={<BookOpen size={20} />}
           value={enrolledCourses.length}
@@ -80,7 +82,7 @@ export function StudentDashboardPage() {
         <Card className="feature-card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <h2 className="text-h3">{t('student.dashboard.upcomingTitle')}</h2>
-            <Badge variant="orange">{t('common.demoBadge')}</Badge>
+            {!user ? <Badge variant="orange">{t('common.demoBadge')}</Badge> : null}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {upcomingItems.map((rec) => {

@@ -146,15 +146,7 @@ export function LessonClassroomPage() {
 
           {/* Action Bar */}
           <Card>
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-              }}
-            >
+            <div className="classroom-action-row">
               <Button
                 variant={isCompleted ? 'secondary' : 'primary'}
                 size="md"
@@ -165,7 +157,7 @@ export function LessonClassroomPage() {
                 {isCompleted ? t('student.classroom.completedBtn') : t('student.classroom.markComplete')}
               </Button>
 
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <div className="classroom-nav-btns">
                 <Button
                   variant="secondary"
                   size="sm"

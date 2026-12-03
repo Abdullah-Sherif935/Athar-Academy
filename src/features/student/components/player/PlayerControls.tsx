@@ -5,6 +5,7 @@ import {
   Play,
   RotateCcw,
   RotateCw,
+  Subtitles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ export interface PlayerControlsProps {
   volume: number;
   playbackRate: number;
   availableRates: number[];
+  captionsEnabled: boolean;
   isFullscreen: boolean;
   onTogglePlay: () => void;
   onSeekTo: (seconds: number) => void;
@@ -39,6 +41,7 @@ export interface PlayerControlsProps {
   onToggleMute: () => void;
   onVolumeChange: (volume: number) => void;
   onRateChange: (rate: number) => void;
+  onToggleCaptions: () => void;
   onToggleFullscreen: () => void;
   onInteract: () => void;
 }
@@ -54,6 +57,7 @@ export function PlayerControls({
   volume,
   playbackRate,
   availableRates,
+  captionsEnabled,
   isFullscreen,
   onTogglePlay,
   onSeekTo,
@@ -61,6 +65,7 @@ export function PlayerControls({
   onToggleMute,
   onVolumeChange,
   onRateChange,
+  onToggleCaptions,
   onToggleFullscreen,
   onInteract,
 }: PlayerControlsProps) {
@@ -97,12 +102,24 @@ export function PlayerControls({
         </span>
       </div>
 
-      {/* Action Bar (mirrors cleanly in Arabic RTL via document dir) */}
+      {/* Action Bar (balanced 2-row layout on mobile, single-row on desktop) */}
       <div className="athar-lp__bar">
-        <div className="athar-lp__group">
+        <div className="athar-lp__group athar-lp__group--transport">
           <button
             type="button"
-            className="athar-lp__btn athar-lp__btn--primary"
+            className="athar-lp__btn"
+            disabled={!isReady}
+            onClick={() => onSeekDelta(-10)}
+            aria-label={isAr ? 'رجوع 10 ثوانٍ' : 'Rewind 10 seconds'}
+            title={isAr ? 'رجوع 10 ثوانٍ' : 'Rewind 10s'}
+          >
+            <RotateCcw size={15} aria-hidden="true" />
+            <span className="ltr-inline">-10s</span>
+          </button>
+
+          <button
+            type="button"
+            className="athar-lp__btn athar-lp__btn--primary athar-lp__btn--play"
             onClick={onTogglePlay}
             aria-pressed={isPlaying}
             aria-label={
@@ -123,18 +140,6 @@ export function PlayerControls({
             type="button"
             className="athar-lp__btn"
             disabled={!isReady}
-            onClick={() => onSeekDelta(-10)}
-            aria-label={isAr ? 'رجوع 10 ثوانٍ' : 'Rewind 10 seconds'}
-            title={isAr ? 'رجوع 10 ثوانٍ' : 'Rewind 10s'}
-          >
-            <RotateCcw size={15} aria-hidden="true" />
-            <span className="ltr-inline">-10s</span>
-          </button>
-
-          <button
-            type="button"
-            className="athar-lp__btn"
-            disabled={!isReady}
             onClick={() => onSeekDelta(10)}
             aria-label={isAr ? 'تقديم 10 ثوانٍ' : 'Forward 10 seconds'}
             title={isAr ? 'تقديم 10 ثوانٍ' : 'Forward 10s'}
@@ -144,41 +149,72 @@ export function PlayerControls({
           </button>
         </div>
 
-        <div className="athar-lp__group">
+        <div className="athar-lp__group athar-lp__group--utility">
+          <div className="athar-lp__volume-wrap">
+            <button
+              type="button"
+              className="athar-lp__btn"
+              disabled={!isReady}
+              onClick={onToggleMute}
+              aria-pressed={isMuted || volume === 0}
+              aria-label={
+                isMuted || volume === 0
+                  ? isAr
+                    ? 'إلغاء كتم الصوت'
+                    : 'Unmute'
+                  : isAr
+                    ? 'كتم الصوت'
+                    : 'Mute'
+              }
+            >
+              {isMuted || volume === 0 ? (
+                <VolumeX size={16} aria-hidden="true" />
+              ) : (
+                <Volume2 size={16} aria-hidden="true" />
+              )}
+            </button>
+
+            <input
+              type="range"
+              className="athar-lp__volume-slider"
+              min={0}
+              max={100}
+              step={5}
+              value={isMuted ? 0 : volume}
+              disabled={!isReady}
+              aria-label={isAr ? 'مستوى الصوت' : 'Volume'}
+              onChange={(e) => onVolumeChange(Number(e.target.value))}
+            />
+          </div>
+
           <button
             type="button"
-            className="athar-lp__btn"
+            className={`athar-lp__btn${captionsEnabled ? ' athar-lp__btn--active' : ''}`}
             disabled={!isReady}
-            onClick={onToggleMute}
-            aria-pressed={isMuted || volume === 0}
+            onClick={onToggleCaptions}
+            aria-pressed={captionsEnabled}
             aria-label={
-              isMuted || volume === 0
+              captionsEnabled
                 ? isAr
-                  ? 'إلغاء كتم الصوت'
-                  : 'Unmute'
+                  ? 'إيقاف الترجمة'
+                  : 'Turn off captions'
                 : isAr
-                  ? 'كتم الصوت'
-                  : 'Mute'
+                  ? 'تفعيل الترجمة'
+                  : 'Turn on captions'
+            }
+            title={
+              captionsEnabled
+                ? isAr
+                  ? 'إيقاف الترجمة (CC)'
+                  : 'Turn off captions (CC)'
+                : isAr
+                  ? 'تفعيل الترجمة (CC)'
+                  : 'Turn on captions (CC)'
             }
           >
-            {isMuted || volume === 0 ? (
-              <VolumeX size={16} aria-hidden="true" />
-            ) : (
-              <Volume2 size={16} aria-hidden="true" />
-            )}
+            <Subtitles size={16} aria-hidden="true" />
+            <span className="ltr-inline">CC</span>
           </button>
-
-          <input
-            type="range"
-            className="athar-lp__volume-slider"
-            min={0}
-            max={100}
-            step={5}
-            value={isMuted ? 0 : volume}
-            disabled={!isReady}
-            aria-label={isAr ? 'مستوى الصوت' : 'Volume'}
-            onChange={(e) => onVolumeChange(Number(e.target.value))}
-          />
 
           <label htmlFor={speedSelectId} className="sr-only">
             {isAr ? 'سرعة التشغيل' : 'Playback speed'}

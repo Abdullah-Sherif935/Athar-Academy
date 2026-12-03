@@ -403,6 +403,18 @@
   border-color: #1d4ed8;
 }
 
+.athar-lp__btn--active {
+  background: rgba(22, 184, 166, 0.22);
+  border-color: rgba(22, 184, 166, 0.65);
+  color: #5eead4;
+}
+
+.athar-lp__volume-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .athar-lp__volume-slider {
   width: 72px;
   height: 5px;
@@ -422,21 +434,70 @@
   cursor: pointer;
 }
 
-/* Mobile touch targets >= 44px */
+/* Mobile phone balanced layout + touch targets >= 44px */
 @media (max-width: 640px) {
-  .athar-lp__header,
+  .athar-lp__header {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .athar-lp__brand {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .athar-lp__header-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   .athar-lp__controls {
-    padding-inline: 10px;
+    padding: 10px 10px 12px;
+    gap: 10px;
+  }
+
+  .athar-lp__bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .athar-lp__group--transport {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .athar-lp__btn--play {
+    width: 100%;
+  }
+
+  .athar-lp__group--utility {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .athar-lp__volume-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .athar-lp__volume-slider {
+    width: 100%;
+    max-width: 90px;
+    min-width: 36px;
   }
 
   .athar-lp__btn,
   .athar-lp__speed {
     min-height: 44px;
     min-width: 44px;
-  }
-
-  .athar-lp__volume-slider {
-    width: 56px;
+    padding: 0 9px;
   }
 
   .athar-lp__big-play {

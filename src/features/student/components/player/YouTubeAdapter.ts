@@ -71,6 +71,23 @@ export function createYouTubeAdapter({
   const listeners = new Map<PlayerAdapterEventName, Set<(payload: unknown) => void>>();
   let destroyed = false;
   let player: YTPlayerInstance | null = null;
+  let captionsEnabled = false;
+
+  const applyCaptionsState = (enabled: boolean) => {
+    if (destroyed || !player) return;
+    try {
+      if (enabled) {
+        player.loadModule?.('captions');
+        player.setOption?.('captions', 'track', { languageCode: locale });
+      } else {
+        player.setOption?.('captions', 'track', {});
+        player.unloadModule?.('captions');
+        player.unloadModule?.('cc');
+      }
+    } catch {
+      // ignore if captions module is unavailable for this video
+    }
+  };
 
   const emit = <K extends PlayerAdapterEventName>(
     event: K,
@@ -101,6 +118,7 @@ export function createYouTubeAdapter({
     videoId,
     playerVars: {
       controls: 0,
+      cc_load_policy: 0,
       rel: 0,
       disablekb: 1,
       fs: 0,
@@ -144,9 +162,14 @@ export function createYouTubeAdapter({
           // ignore getter errors
         }
         emit('ready', { duration, availableRates, volume, muted });
+        // Ensure auto-captions stay OFF by default unless student enables CC
+        applyCaptionsState(captionsEnabled);
       },
       onStateChange: ({ data }) => {
         if (destroyed) return;
+        if (data === YT_PLAYER_STATE.PLAYING && !captionsEnabled) {
+          applyCaptionsState(false);
+        }
         emit('stateChange', { state: mapYtState(data) });
       },
       onPlaybackRateChange: ({ data }) => {
@@ -227,6 +250,10 @@ export function createYouTubeAdapter({
       } catch {
         return false;
       }
+    },
+    setCaptionsEnabled: (enabled: boolean) => {
+      captionsEnabled = enabled;
+      applyCaptionsState(enabled);
     },
     getVolume: () => {
       if (destroyed) return 100;
