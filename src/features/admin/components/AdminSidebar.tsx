@@ -33,10 +33,16 @@ export function AdminSidebar({
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { enrollmentRequests, courses, courseProposals, reviews, communityPosts, exitAdminDemo } =
-    usePlatformDemo();
+  const {
+    courses,
+    courseProposals,
+    reviews,
+    communityPosts,
+    studentNotifications,
+    exitAdminDemo,
+  } = usePlatformDemo();
 
-  const pendingEnrollments = enrollmentRequests.filter((r) => r.status === 'pending').length;
+  const unreadAdminNotifications = studentNotifications.filter((n) => !n.isRead).length;
   const pendingCourses = courses.filter((c) => c.pendingApproval).length;
   const pendingProposals = courseProposals.filter((p) => p.status === 'pending_approval').length;
   const pendingLessons = courses.reduce(
@@ -69,7 +75,6 @@ export function AdminSidebar({
       label: t('admin.nav.enrollments'),
       Icon: ClipboardCheck,
       end: false,
-      badge: pendingEnrollments,
     },
     {
       to: '/admin/approvals',
@@ -99,7 +104,13 @@ export function AdminSidebar({
       badge: reportedPosts,
     },
     { to: '/admin/analytics', label: t('admin.nav.analytics'), Icon: BarChart3, end: false },
-    { to: '/admin/notifications', label: t('admin.nav.notifications'), Icon: Bell, end: false },
+    {
+      to: '/admin/notifications',
+      label: t('admin.nav.notifications'),
+      Icon: Bell,
+      end: false,
+      badge: unreadAdminNotifications,
+    },
     { to: '/admin/settings', label: t('admin.nav.settings'), Icon: Settings, end: false },
   ];
 

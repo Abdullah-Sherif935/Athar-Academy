@@ -5,6 +5,7 @@ import {
   FileEdit,
   Mail,
   Megaphone,
+  Plus,
   Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -72,11 +73,12 @@ export function InstructorDashboardPage() {
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <Link to="/instructor/courses" className="ui-btn ui-btn--primary ui-btn--md">
-            {t('instructor.dashboard.manageCourses')}
+          <Link to="/instructor/courses/new" className="ui-btn ui-btn--primary ui-btn--md">
+            <Plus size={16} aria-hidden="true" />{' '}
+            {locale === 'ar' ? 'إنشاء دورة جديدة' : 'Create New Course'}
           </Link>
-          <Link to="/instructor/announcements" className="ui-btn ui-btn--secondary ui-btn--md">
-            {t('instructor.dashboard.newAnnouncement')}
+          <Link to="/instructor/courses" className="ui-btn ui-btn--secondary ui-btn--md">
+            {t('instructor.dashboard.manageCourses')}
           </Link>
         </div>
       </div>

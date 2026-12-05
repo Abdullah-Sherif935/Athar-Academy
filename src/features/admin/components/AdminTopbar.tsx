@@ -10,7 +10,7 @@ import { Badge } from '../../../components/ui';
 export function AdminTopbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const { t, locale } = useI18n();
   const { user, profile } = useAuth();
-  const { enrollmentRequests, courses } = usePlatformDemo();
+  const { courses, studentNotifications } = usePlatformDemo();
 
   const displayName = user
     ? (locale === 'ar' ? profile?.full_name_ar : profile?.full_name_en) ||
@@ -21,8 +21,9 @@ export function AdminTopbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }
     : t('admin.guard.demoUserName');
   const displayInitials = user ? profile?.initials || 'SA' : 'SA';
 
-  const pendingTotal =
-    enrollmentRequests.filter((r) => r.status === 'pending').length +
+  // Super Admin notifications exclude routine student enrollment requests (handled by Lead Instructors)
+  const unreadAdminNotifs = studentNotifications.filter((n) => !n.isRead).length;
+  const pendingApprovals =
     courses.filter((c) => c.pendingApproval).length +
     courses.reduce(
       (sum, c) =>
@@ -33,6 +34,7 @@ export function AdminTopbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }
         ),
       0,
     );
+  const bellTotal = unreadAdminNotifs > 0 ? unreadAdminNotifs : pendingApprovals;
 
   return (
     <header className="student-topbar">
@@ -54,13 +56,13 @@ export function AdminTopbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }
         <LanguageSwitcher />
         <ThemeSwitcher />
         <Link
-          to="/admin/approvals"
+          to="/admin/notifications"
           className="mobile-menu-btn"
           style={{ position: 'relative', width: 40, height: 40 }}
-          aria-label={t('admin.nav.approvals')}
+          aria-label={t('admin.nav.notifications')}
         >
           <Bell size={18} aria-hidden="true" />
-          {pendingTotal > 0 ? (
+          {bellTotal > 0 ? (
             <span
               style={{
                 position: 'absolute',
@@ -79,7 +81,7 @@ export function AdminTopbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }
                 justifyContent: 'center',
               }}
             >
-              {pendingTotal}
+              {bellTotal}
             </span>
           ) : null}
         </Link>

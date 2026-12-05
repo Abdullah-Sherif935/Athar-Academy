@@ -8,6 +8,7 @@ import type { CourseCurrency, CourseLanguage, PaymentMethodType } from '../../..
 import type { CourseLevel } from '../../../data/mock/types';
 import { instructorCreateDraftCourse } from '../../../services/courseWorkflowService';
 import { StudentPageHeader } from '../../student/components/StudentPageHeader';
+import { CourseLaunchStepper } from '../components/CourseLaunchStepper';
 import { useInstructorDemo } from '../context/InstructorDemoContext';
 
 const ALL_PAYMENT_METHODS: Array<{ id: PaymentMethodType; ar: string; en: string }> = [
@@ -166,6 +167,8 @@ export function CourseProposalPage() {
           </Link>
         }
       />
+
+      <CourseLaunchStepper activeStep={1} />
 
       <form onSubmit={handleCreateDraft} className="details-stack" style={{ gap: 18 }}>
         {/* Section 1: Basic Information */}

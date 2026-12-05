@@ -1,32 +1,43 @@
 import {
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Copy,
   Edit3,
   Eye,
+  FileText,
   FolderSearch,
   GripVertical,
   Plus,
+  Send,
   ShieldAlert,
   Trash2,
+  Video,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { Alert, Badge, Button, Card, EmptyState, Input, Modal, Select } from '../../../components/ui';
 import type { LessonType } from '../../../data/mock/admin';
+import { instructorSubmitCourseForReview } from '../../../services/courseWorkflowService';
+import { isValidYouTubeVideoId } from '../../../utils/youtube';
 import { StudentPageHeader } from '../../student/components/StudentPageHeader';
+import { CourseLaunchStepper } from '../components/CourseLaunchStepper';
 import { LessonStatusBadge } from '../components/LessonStatusBadge';
 import { useInstructorDemo } from '../context/InstructorDemoContext';
 
 export function LessonManagementPage() {
   const { courseId = '' } = useParams();
   const { t, locale } = useI18n();
+  const isAr = locale === 'ar';
+  const { getCourseDbId } = usePlatformDemo();
   const {
     getAssignedCourse,
     isInstructorDisabled,
+    refreshInstructorData,
     addModule,
     updateModule,
     deleteModule,
@@ -52,6 +63,8 @@ export function LessonManagementPage() {
   const [confirmDelete, setConfirmDelete] = useState<
     { type: 'module'; moduleId: string } | { type: 'lesson'; moduleId: string; lessonId: string } | null
   >(null);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [submitBanner, setSubmitBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Drag & drop state
   const [draggedModuleIdx, setDraggedModuleIdx] = useState<number | null>(null);
@@ -116,6 +129,46 @@ export function LessonManagementPage() {
     setConfirmDelete(null);
   };
 
+  const totalLessons = course.modules.reduce((sum, m) => sum + m.lessons.length, 0);
+  const lessonsWithVideo = course.modules.reduce(
+    (sum, m) =>
+      sum + m.lessons.filter((l) => isValidYouTubeVideoId(l.videoSourceId) || Boolean(l.videoUrl)).length,
+    0,
+  );
+  const totalResources = course.modules.reduce(
+    (sum, m) => sum + m.lessons.reduce((ls, l) => ls + (l.lessonResources?.length ?? 0), 0),
+    0,
+  );
+  const canSubmitForReview =
+    !course.suspended &&
+    !course.pendingApproval &&
+    course.status === 'draft' &&
+    course.modules.length >= 1 &&
+    totalLessons >= 1;
+
+  const handleSubmitCourseForReview = async () => {
+    const dbCourseId = getCourseDbId(course.slug);
+    if (!dbCourseId) return;
+    setSubmittingReview(true);
+    setSubmitBanner(null);
+    const { error } = await instructorSubmitCourseForReview(dbCourseId);
+    setSubmittingReview(false);
+    if (error) {
+      setSubmitBanner({
+        type: 'error',
+        text: error || (isAr ? 'تعذر إرسال الدورة للمراجعة.' : 'Failed to submit course for review.'),
+      });
+      return;
+    }
+    await refreshInstructorData();
+    setSubmitBanner({
+      type: 'success',
+      text: isAr
+        ? 'تم إرسال الدورة إلى المشرف العام للمراجعة والاعتماد وإرسال إشعار فوري للإدارة.'
+        : 'Course submitted to Super Admin for review and approval. An instant notification has been sent.',
+    });
+  };
+
   return (
     <div className="details-stack">
       <StudentPageHeader
@@ -127,15 +180,91 @@ export function LessonManagementPage() {
           { label: t('instructor.selfService.workspace.tabs.curriculum') },
         ]}
         action={
-          <Link
-            to={`/instructor/courses/${course.slug}/preview`}
-            className="ui-btn ui-btn--secondary ui-btn--sm"
-          >
-            <Eye size={15} aria-hidden="true" />{' '}
-            {t('instructor.selfService.workspace.openCoursePreview')}
-          </Link>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Link
+              to={`/instructor/courses/${course.slug}/preview`}
+              className="ui-btn ui-btn--secondary ui-btn--sm"
+            >
+              <Eye size={15} aria-hidden="true" />{' '}
+              {t('instructor.selfService.workspace.openCoursePreview')}
+            </Link>
+          </div>
         }
       />
+
+      <CourseLaunchStepper
+        activeStep={course.status === 'published' || course.pendingApproval ? 3 : 2}
+      />
+
+      {submitBanner ? (
+        <Alert variant={submitBanner.type} title={submitBanner.text} />
+      ) : null}
+
+      {course.pendingApproval ? (
+        <Alert
+          variant="info"
+          title={isAr ? 'الدورة بانتظار اعتماد المشرف العام' : 'Course Pending Super Admin Approval'}
+        >
+          {isAr
+            ? 'تم إشعار الإدارة العليا بمراجعة الدورة. بمجرد الاعتماد والنشر ستظهر للطلاب مباشرة.'
+            : 'Super Admin has been notified to review this course. Once approved and published, it becomes live to students.'}
+        </Alert>
+      ) : course.status === 'draft' ? (
+        <Card
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 14,
+            flexWrap: 'wrap',
+            borderColor: canSubmitForReview ? 'var(--brand-teal)' : 'var(--border)',
+          }}
+        >
+          <div className="details-stack" style={{ gap: 6, flex: '1 1 280px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <CheckCircle2
+                size={18}
+                style={{ color: canSubmitForReview ? 'var(--brand-teal)' : 'var(--text-secondary)' }}
+                aria-hidden="true"
+              />
+              <strong className="text-body">
+                {isAr ? 'جاهزية إرسال الدورة للاعتماد' : 'Course Submission Readiness'}
+              </strong>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Badge variant={course.modules.length > 0 ? 'teal' : 'neutral'}>
+                {isAr ? `${course.modules.length} وحدات` : `${course.modules.length} Modules`}
+              </Badge>
+              <Badge variant={totalLessons > 0 ? 'teal' : 'neutral'}>
+                {isAr ? `${totalLessons} دروس` : `${totalLessons} Lessons`}
+              </Badge>
+              <Badge variant={lessonsWithVideo > 0 ? 'brand' : 'neutral'}>
+                {isAr ? `${lessonsWithVideo} فيديوهات` : `${lessonsWithVideo} Videos`}
+              </Badge>
+              <Badge variant={totalResources > 0 ? 'info' : 'neutral'}>
+                {isAr ? `${totalResources} ملفات مرفقة` : `${totalResources} Attached Files`}
+              </Badge>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="primary"
+            size="md"
+            disabled={!canSubmitForReview || submittingReview}
+            onClick={() => void handleSubmitCourseForReview()}
+          >
+            <Send size={15} aria-hidden="true" />{' '}
+            {submittingReview
+              ? isAr
+                ? 'جارٍ الإرسال...'
+                : 'Submitting...'
+              : isAr
+                ? 'إرسال الدورة لمراجعة الإدارة'
+                : 'Submit for Admin Approval'}
+          </Button>
+        </Card>
+      ) : null}
 
       {course.suspended ? (
         <Alert variant="error" title={t('instructor.selfService.suspendedTitle')}>
@@ -173,6 +302,22 @@ export function LessonManagementPage() {
         </form>
       </Card>
 
+      {/* Empty Curriculum Guide */}
+      {course.modules.length === 0 ? (
+        <Card style={{ textAlign: 'center', paddingBlock: 28 }}>
+          <p className="text-body" style={{ fontWeight: 600 }}>
+            {isAr
+              ? 'ابدأ بإضافة أول وحدة (Module) أعلاه لبناء منهج الدورة'
+              : 'Start by adding your first Module above to structure your course curriculum'}
+          </p>
+          <p className="text-small" style={{ color: 'var(--text-secondary)', marginBlockStart: 6 }}>
+            {isAr
+              ? 'بعد إضافة الوحدة، أضف الدروس بداخلها ورتّبها بالسحب أو الأسهم، ثم اضغط على كل درس لإضافة رابط الفيديو والملفات المرفقة.'
+              : 'After creating a module, add lessons inside it, reorder via drag-and-drop or arrows, then open each lesson to add videos and downloadable files.'}
+          </p>
+        </Card>
+      ) : null}
+
       {/* Modules & Lessons */}
       {course.modules.map((mod, modIdx) => {
         const isCollapsed = Boolean(collapsedModules[mod.id]);
@@ -191,8 +336,11 @@ export function LessonManagementPage() {
           >
             <Card className="details-stack" style={{ gap: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                   <GripVertical size={16} style={{ color: 'var(--text-secondary)', cursor: 'grab' }} aria-hidden="true" />
+                  <Badge variant="brand">
+                    {isAr ? `الوحدة ${modIdx + 1}` : `Module ${modIdx + 1}`}
+                  </Badge>
                   <div>
                     <h2 className="text-h3">{mod.title[locale]}</h2>
                     {mod.description?.[locale] ? (
@@ -316,6 +464,23 @@ export function LessonManagementPage() {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          {isValidYouTubeVideoId(lesson.videoSourceId) || Boolean(lesson.videoUrl) ? (
+                            <Badge variant="teal">
+                              <Video size={12} aria-hidden="true" /> {isAr ? 'فيديو ✓' : 'Video ✓'}
+                            </Badge>
+                          ) : (
+                            <Badge variant="neutral">
+                              <Video size={12} aria-hidden="true" /> {isAr ? 'بدون فيديو' : 'No Video'}
+                            </Badge>
+                          )}
+                          {(lesson.lessonResources?.length ?? 0) > 0 ? (
+                            <Badge variant="info">
+                              <FileText size={12} aria-hidden="true" />{' '}
+                              {isAr
+                                ? `${lesson.lessonResources?.length} ملف`
+                                : `${lesson.lessonResources?.length} file(s)`}
+                            </Badge>
+                          ) : null}
                           {lesson.pendingRevision ? (
                             <Badge variant={lesson.pendingRevision.status === 'rejected' ? 'error' : 'brand'}>
                               {lesson.pendingRevision.status === 'pending_approval'
@@ -390,7 +555,8 @@ export function LessonManagementPage() {
                             to={`/instructor/courses/${course.slug}/lessons/${lesson.id}`}
                             className="ui-btn ui-btn--primary ui-btn--sm"
                           >
-                            <Edit3 size={14} aria-hidden="true" /> {t('instructor.lessons.editLesson')}
+                            <Edit3 size={14} aria-hidden="true" />{' '}
+                            {isAr ? 'الفيديو والملفات' : 'Video & Files'}
                           </Link>
                         </div>
                       </div>
