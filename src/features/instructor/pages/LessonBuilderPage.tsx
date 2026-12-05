@@ -72,12 +72,18 @@ export function LessonBuilderPage() {
   // If a pending/draft revision exists, load it into the editor while preserving the live published lesson!
   const editorSource = foundLesson?.pendingRevision ?? foundLesson;
 
+  const normalizeEditorProvider = (raw?: string): VideoProviderType => {
+    if (!raw || raw === 'youtube' || raw === 'youtube_unlisted') return 'youtube_unlisted';
+    if (raw === 'cloudflare_stream' || raw === 'vimeo' || raw === 'custom_hls') return raw;
+    return 'youtube_unlisted';
+  };
+
   const [title, setTitle] = useState(editorSource?.title[locale] ?? '');
   const [shortDesc, setShortDesc] = useState(editorSource?.shortDescription?.[locale] ?? '');
   const [desc, setDesc] = useState(editorSource?.description[locale] ?? '');
   const [lessonType, setLessonType] = useState<LessonType>(editorSource?.lessonType ?? 'video');
   const [provider, setProvider] = useState<VideoProviderType>(
-    editorSource?.videoProvider ?? 'youtube_unlisted',
+    normalizeEditorProvider(editorSource?.videoProvider),
   );
   const [youtubeUrl, setYoutubeUrl] = useState(editorSource?.videoUrl ?? '');
   const [sourceId, setSourceId] = useState(editorSource?.videoSourceId ?? '');
@@ -107,13 +113,14 @@ export function LessonBuilderPage() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  // Hydrate full form ONLY when switching lessons or locale (never wipe unsaved edits on resource upload)
   useEffect(() => {
     if (!editorSource) return;
     setTitle(editorSource.title[locale] ?? '');
     setShortDesc(editorSource.shortDescription?.[locale] ?? '');
     setDesc(editorSource.description[locale] ?? '');
     setLessonType(editorSource.lessonType ?? 'video');
-    setProvider(editorSource.videoProvider ?? 'youtube_unlisted');
+    setProvider(normalizeEditorProvider(editorSource.videoProvider));
     setYoutubeUrl(editorSource.videoUrl ?? '');
     setSourceId(editorSource.videoSourceId ?? '');
     setPosterPath(editorSource.posterUrl ?? '');
@@ -121,7 +128,14 @@ export function LessonBuilderPage() {
     setMaterials(editorSource.materialsNote[locale] ?? '');
     setIsPreview(Boolean(editorSource.isPreview));
     setResources(editorSource.lessonResources ?? []);
-  }, [editorSource?.videoSourceId, foundLesson?.id, locale]);
+  }, [foundLesson?.id, locale]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keep attached resources synced after uploads/deletes without wiping unsaved video/text fields
+  useEffect(() => {
+    if (editorSource?.lessonResources) {
+      setResources(editorSource.lessonResources);
+    }
+  }, [editorSource?.lessonResources]);
 
   useEffect(() => {
     let active = true;
