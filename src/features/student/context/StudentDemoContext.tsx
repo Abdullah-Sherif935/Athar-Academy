@@ -135,11 +135,6 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
     setPlaybackPositions(platform.hydratedPlaybackPositions);
   }, [platform.hydratedPlaybackPositions, user]);
 
-  const activeEnrolledCourses = useMemo(
-    () => platform.studentEnrolledCourses.filter((e) => !e.isSuspended),
-    [platform.studentEnrolledCourses],
-  );
-
   const getFlatPublishedLessonIds = useCallback(
     (courseSlug: string): string[] => {
       const course = platform.courses.find((c) => c.slug === courseSlug);
@@ -149,6 +144,23 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       );
     },
     [platform.courses],
+  );
+
+  const activeEnrolledCourses = useMemo(
+    () =>
+      platform.studentEnrolledCourses
+        .filter((e) => !e.isSuspended)
+        .map((e) => {
+          const publishedIds = getFlatPublishedLessonIds(e.courseSlug);
+          const resolvedLastLessonId =
+            e.lastLessonId && publishedIds.includes(e.lastLessonId)
+              ? e.lastLessonId
+              : (publishedIds[0] ?? e.lastLessonId);
+          return resolvedLastLessonId === e.lastLessonId
+            ? e
+            : { ...e, lastLessonId: resolvedLastLessonId };
+        }),
+    [getFlatPublishedLessonIds, platform.studentEnrolledCourses],
   );
 
   const enterDemoMode = useCallback(() => {
@@ -243,7 +255,7 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
                   id: `cert-demo-${courseSlug}`,
                   courseSlug,
                   certificateCode: `ATHAR-DEMO-2026-00${certs.length + 1}`,
-                  issuedLabel: { ar: 'الآن (معاينة تجريبية)', en: 'Just now (Demo Preview)' },
+                  issuedLabel: { ar: 'الآن', en: 'Just now' },
                 },
               ];
             });
@@ -253,7 +265,7 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
             ...record,
             completedLessonIds: nextCompleted,
             lastLessonId: nextLessonId,
-            lastAccessedLabel: { ar: 'الآن (نموذجي)', en: 'Just now (Demo)' },
+            lastAccessedLabel: { ar: 'الآن', en: 'Just now' },
           };
         }),
       );
