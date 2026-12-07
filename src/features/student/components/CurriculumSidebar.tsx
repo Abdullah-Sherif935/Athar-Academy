@@ -49,6 +49,7 @@ export function CurriculumSidebar({
                   lessonId={lesson.id}
                   title={lesson.title[locale]}
                   durationMinutes={lesson.durationMinutes}
+                  durationSeconds={lesson.durationSeconds}
                   isCompleted={completedIds.includes(lesson.id)}
                   isUnlocked={isLessonUnlocked(course.slug, lesson.id)}
                   isActive={lesson.id === activeLessonId}

@@ -63,6 +63,7 @@ export interface PublishLessonChangeInput {
   videoUrl?: string | null;
   videoSourceId?: string;
   durationMinutes?: number;
+  durationSeconds?: number;
   materialsNoteAr?: string;
   materialsNoteEn?: string;
   isPreview?: boolean;
@@ -105,6 +106,7 @@ export async function instructorPublishLessonChange(
     p_materials_note_en: input.materialsNoteEn ?? '',
     p_is_preview: Boolean(input.isPreview),
     p_publish_immediately: input.publishImmediately ?? true,
+    p_duration_seconds: input.durationSeconds ?? null,
   });
 
   if (error) {

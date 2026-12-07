@@ -24,6 +24,11 @@ import { Alert, Badge, Button, Card, EmptyState, Input, Modal, Select } from '..
 import type { LessonType } from '../../../data/mock/admin';
 import { instructorSubmitCourseForReview } from '../../../services/courseWorkflowService';
 import { isValidYouTubeVideoId } from '../../../utils/youtube';
+import {
+  formatDurationClock,
+  getLessonDurationSeconds,
+  getLessonWeightPercent,
+} from '../../../utils/videoDuration';
 import { StudentPageHeader } from '../../student/components/StudentPageHeader';
 import { CourseLaunchStepper } from '../components/CourseLaunchStepper';
 import { LessonStatusBadge } from '../components/LessonStatusBadge';
@@ -129,7 +134,8 @@ export function LessonManagementPage() {
     setConfirmDelete(null);
   };
 
-  const totalLessons = course.modules.reduce((sum, m) => sum + m.lessons.length, 0);
+  const allCourseLessons = course.modules.flatMap((m) => m.lessons);
+  const totalLessons = allCourseLessons.length;
   const lessonsWithVideo = course.modules.reduce(
     (sum, m) =>
       sum + m.lessons.filter((l) => isValidYouTubeVideoId(l.videoSourceId) || Boolean(l.videoUrl)).length,
@@ -336,278 +342,289 @@ export function LessonManagementPage() {
           >
             <Card className="details-stack" style={{ gap: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  <GripVertical size={16} style={{ color: 'var(--text-secondary)', cursor: 'grab' }} aria-hidden="true" />
-                  <Badge variant="brand">
-                    {isAr ? `الوحدة ${modIdx + 1}` : `Module ${modIdx + 1}`}
-                  </Badge>
-                  <div>
-                    <h2 className="text-h3">{mod.title[locale]}</h2>
-                    {mod.description?.[locale] ? (
-                      <p className="text-caption" style={{ color: 'var(--text-secondary)' }}>
-                        {mod.description[locale]}
-                      </p>
-                    ) : null}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <GripVertical size={16} style={{ color: 'var(--text-secondary)', cursor: 'grab' }} aria-hidden="true" />
+                    <Badge variant="brand">
+                      {isAr ? `الوحدة ${modIdx + 1}` : `Module ${modIdx + 1}`}
+                    </Badge>
+                    <div>
+                      <h2 className="text-h3">{mod.title[locale]}</h2>
+                      {mod.description?.[locale] ? (
+                        <p className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                          {mod.description[locale]}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Badge variant="neutral">
+                      {t('common.lessonsCount', { count: mod.lessons.length })}
+                    </Badge>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={modIdx === 0}
+                      aria-label={t('instructor.lessons.moveUp')}
+                      onClick={() => reorderModules(course.slug, modIdx, modIdx - 1)}
+                    >
+                      <ArrowUp size={13} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={modIdx === course.modules.length - 1}
+                      aria-label={t('instructor.lessons.moveDown')}
+                      onClick={() => reorderModules(course.slug, modIdx, modIdx + 1)}
+                    >
+                      <ArrowDown size={13} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="tertiary"
+                      onClick={() =>
+                        setEditingModule({
+                          id: mod.id,
+                          title: mod.title[locale],
+                          description: mod.description?.[locale] ?? '',
+                        })
+                      }
+                    >
+                      <Edit3 size={13} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      aria-label={t('instructor.selfService.curriculum.deleteModule')}
+                      onClick={() => setConfirmDelete({ type: 'module', moduleId: mod.id })}
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="tertiary"
+                      aria-label={
+                        isCollapsed
+                          ? t('instructor.selfService.curriculum.expand')
+                          : t('instructor.selfService.curriculum.collapse')
+                      }
+                      onClick={() =>
+                        setCollapsedModules((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))
+                      }
+                    >
+                      {isCollapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+                    </Button>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <Badge variant="neutral">
-                    {t('common.lessonsCount', { count: mod.lessons.length })}
-                  </Badge>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={modIdx === 0}
-                    aria-label={t('instructor.lessons.moveUp')}
-                    onClick={() => reorderModules(course.slug, modIdx, modIdx - 1)}
-                  >
-                    <ArrowUp size={13} aria-hidden="true" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={modIdx === course.modules.length - 1}
-                    aria-label={t('instructor.lessons.moveDown')}
-                    onClick={() => reorderModules(course.slug, modIdx, modIdx + 1)}
-                  >
-                    <ArrowDown size={13} aria-hidden="true" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="tertiary"
-                    onClick={() =>
-                      setEditingModule({
-                        id: mod.id,
-                        title: mod.title[locale],
-                        description: mod.description?.[locale] ?? '',
-                      })
-                    }
-                  >
-                    <Edit3 size={13} aria-hidden="true" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    aria-label={t('instructor.selfService.curriculum.deleteModule')}
-                    onClick={() => setConfirmDelete({ type: 'module', moduleId: mod.id })}
-                  >
-                    <Trash2 size={13} aria-hidden="true" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="tertiary"
-                    aria-label={
-                      isCollapsed
-                        ? t('instructor.selfService.curriculum.expand')
-                        : t('instructor.selfService.curriculum.collapse')
-                    }
-                    onClick={() =>
-                      setCollapsedModules((prev) => ({ ...prev, [mod.id]: !prev[mod.id] }))
-                    }
-                  >
-                    {isCollapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
-                  </Button>
-                </div>
-              </div>
-
-              {!isCollapsed ? (
-                <>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {mod.lessons.map((lesson, idx) => (
-                      <div
-                        key={lesson.id}
-                        draggable
-                        onDragStart={(e) => {
-                          e.stopPropagation();
-                          setDraggedLesson({ moduleId: mod.id, idx });
-                        }}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                        }}
-                        onDrop={(e) => {
-                          e.stopPropagation();
-                          if (
-                            draggedLesson &&
-                            draggedLesson.moduleId === mod.id &&
-                            draggedLesson.idx !== idx
-                          ) {
-                            reorderLessons(course.slug, mod.id, draggedLesson.idx, idx);
-                          }
-                          setDraggedLesson(null);
-                        }}
-                        style={{
-                          display: 'flex',
-                          flexWrap: 'wrap',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: 10,
-                          padding: 12,
-                          borderRadius: 'var(--radius-sm)',
-                          border: '1px solid var(--border)',
-                          background: 'var(--surface-subtle)',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 200 }}>
-                          <GripVertical size={15} style={{ color: 'var(--text-secondary)', cursor: 'grab' }} aria-hidden="true" />
-                          <Badge variant="neutral">{idx + 1}</Badge>
-                          <div>
-                            <div className="text-small" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                              {lesson.title[locale]}
-                            </div>
-                            <div className="text-caption" style={{ color: 'var(--text-secondary)' }}>
-                              {t(`instructor.selfService.curriculum.lessonTypes.${lesson.lessonType ?? 'video'}`)} ·{' '}
-                              {t('common.minutesShort', { count: lesson.durationMinutes })}
+                {!isCollapsed ? (
+                  <>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {mod.lessons.map((lesson, idx) => (
+                        <div
+                          key={lesson.id}
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            setDraggedLesson({ moduleId: mod.id, idx });
+                          }}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onDrop={(e) => {
+                            e.stopPropagation();
+                            if (
+                              draggedLesson &&
+                              draggedLesson.moduleId === mod.id &&
+                              draggedLesson.idx !== idx
+                            ) {
+                              reorderLessons(course.slug, mod.id, draggedLesson.idx, idx);
+                            }
+                            setDraggedLesson(null);
+                          }}
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 10,
+                            padding: 12,
+                            borderRadius: 'var(--radius-sm)',
+                            border: '1px solid var(--border)',
+                            background: 'var(--surface-subtle)',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 200 }}>
+                            <GripVertical size={15} style={{ color: 'var(--text-secondary)', cursor: 'grab' }} aria-hidden="true" />
+                            <Badge variant="neutral">{idx + 1}</Badge>
+                            <div>
+                              <div className="text-small" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                                {lesson.title[locale]}
+                              </div>
+                              <div className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                                {t(`instructor.selfService.curriculum.lessonTypes.${lesson.lessonType ?? 'video'}`)} ·{' '}
+                                <span className="ltr-inline">
+                                  {formatDurationClock(getLessonDurationSeconds(lesson))}
+                                </span>
+                                {allCourseLessons.length > 1 ? (
+                                  <>
+                                    {' '}
+                                    ·{' '}
+                                    {isAr
+                                      ? `الوزن ${getLessonWeightPercent(lesson, allCourseLessons)}%`
+                                      : `${getLessonWeightPercent(lesson, allCourseLessons)}% weight`}
+                                  </>
+                                ) : null}
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          {isValidYouTubeVideoId(lesson.videoSourceId) || Boolean(lesson.videoUrl) ? (
-                            <Badge variant="teal">
-                              <Video size={12} aria-hidden="true" /> {isAr ? 'فيديو ✓' : 'Video ✓'}
-                            </Badge>
-                          ) : (
-                            <Badge variant="neutral">
-                              <Video size={12} aria-hidden="true" /> {isAr ? 'بدون فيديو' : 'No Video'}
-                            </Badge>
-                          )}
-                          {(lesson.lessonResources?.length ?? 0) > 0 ? (
-                            <Badge variant="info">
-                              <FileText size={12} aria-hidden="true" />{' '}
-                              {isAr
-                                ? `${lesson.lessonResources?.length} ملف`
-                                : `${lesson.lessonResources?.length} file(s)`}
-                            </Badge>
-                          ) : null}
-                          {lesson.pendingRevision ? (
-                            <Badge variant={lesson.pendingRevision.status === 'rejected' ? 'error' : 'brand'}>
-                              {lesson.pendingRevision.status === 'pending_approval'
-                                ? t('instructor.selfService.curriculum.pendingRevisionBadge')
-                                : lesson.pendingRevision.status === 'rejected'
-                                  ? t('instructor.selfService.curriculum.rejectedRevisionBadge')
-                                  : t('instructor.selfService.curriculum.draftRevisionBadge')}
-                            </Badge>
-                          ) : null}
-                          <LessonStatusBadge status={lesson.status} />
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            {isValidYouTubeVideoId(lesson.videoSourceId) || Boolean(lesson.videoUrl) ? (
+                              <Badge variant="teal">
+                                <Video size={12} aria-hidden="true" /> {isAr ? 'فيديو ✓' : 'Video ✓'}
+                              </Badge>
+                            ) : (
+                              <Badge variant="neutral">
+                                <Video size={12} aria-hidden="true" /> {isAr ? 'بدون فيديو' : 'No Video'}
+                              </Badge>
+                            )}
+                            {(lesson.lessonResources?.length ?? 0) > 0 ? (
+                              <Badge variant="info">
+                                <FileText size={12} aria-hidden="true" />{' '}
+                                {isAr
+                                  ? `${lesson.lessonResources?.length} ملف`
+                                  : `${lesson.lessonResources?.length} file(s)`}
+                              </Badge>
+                            ) : null}
+                            {lesson.pendingRevision ? (
+                              <Badge variant={lesson.pendingRevision.status === 'rejected' ? 'error' : 'brand'}>
+                                {lesson.pendingRevision.status === 'pending_approval'
+                                  ? t('instructor.selfService.curriculum.pendingRevisionBadge')
+                                  : lesson.pendingRevision.status === 'rejected'
+                                    ? t('instructor.selfService.curriculum.rejectedRevisionBadge')
+                                    : t('instructor.selfService.curriculum.draftRevisionBadge')}
+                              </Badge>
+                            ) : null}
+                            <LessonStatusBadge status={lesson.status} />
 
-                          {course.modules.length > 1 ? (
-                            <select
-                              aria-label={t('instructor.selfService.curriculum.moveToModule')}
-                              className="ui-field__control"
-                              style={{ width: 'auto', paddingBlock: 4, fontSize: '0.78rem' }}
-                              value=""
-                              onChange={(e) => {
-                                if (e.target.value) {
-                                  moveLessonToModule(course.slug, mod.id, e.target.value, lesson.id);
-                                }
-                              }}
+                            {course.modules.length > 1 ? (
+                              <select
+                                aria-label={t('instructor.selfService.curriculum.moveToModule')}
+                                className="ui-field__control"
+                                style={{ width: 'auto', paddingBlock: 4, fontSize: '0.78rem' }}
+                                value=""
+                                onChange={(e) => {
+                                  if (e.target.value) {
+                                    moveLessonToModule(course.slug, mod.id, e.target.value, lesson.id);
+                                  }
+                                }}
+                              >
+                                <option value="">{t('instructor.selfService.curriculum.moveToModule')}</option>
+                                {course.modules
+                                  .filter((m) => m.id !== mod.id)
+                                  .map((targetMod) => (
+                                    <option key={targetMod.id} value={targetMod.id}>
+                                      {targetMod.title[locale]}
+                                    </option>
+                                  ))}
+                              </select>
+                            ) : null}
+
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={idx === 0}
+                              aria-label={t('instructor.lessons.moveUp')}
+                              onClick={() => moveLesson(course.slug, mod.id, lesson.id, 'up')}
                             >
-                              <option value="">{t('instructor.selfService.curriculum.moveToModule')}</option>
-                              {course.modules
-                                .filter((m) => m.id !== mod.id)
-                                .map((targetMod) => (
-                                  <option key={targetMod.id} value={targetMod.id}>
-                                    {targetMod.title[locale]}
-                                  </option>
-                                ))}
-                            </select>
-                          ) : null}
-
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            disabled={idx === 0}
-                            aria-label={t('instructor.lessons.moveUp')}
-                            onClick={() => moveLesson(course.slug, mod.id, lesson.id, 'up')}
-                          >
-                            <ArrowUp size={13} aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            disabled={idx === mod.lessons.length - 1}
-                            aria-label={t('instructor.lessons.moveDown')}
-                            onClick={() => moveLesson(course.slug, mod.id, lesson.id, 'down')}
-                          >
-                            <ArrowDown size={13} aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="tertiary"
-                            size="sm"
-                            aria-label={t('instructor.selfService.curriculum.duplicateLesson')}
-                            onClick={() => duplicateLesson(course.slug, mod.id, lesson.id)}
-                          >
-                            <Copy size={13} aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            aria-label={t('instructor.selfService.curriculum.deleteLesson')}
-                            onClick={() =>
-                              setConfirmDelete({ type: 'lesson', moduleId: mod.id, lessonId: lesson.id })
-                            }
-                          >
-                            <Trash2 size={13} aria-hidden="true" />
-                          </Button>
-                          <Link
-                            to={`/instructor/courses/${course.slug}/lessons/${lesson.id}`}
-                            className="ui-btn ui-btn--primary ui-btn--sm"
-                          >
-                            <Edit3 size={14} aria-hidden="true" />{' '}
-                            {isAr ? 'الفيديو والملفات' : 'Video & Files'}
-                          </Link>
+                              <ArrowUp size={13} aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={idx === mod.lessons.length - 1}
+                              aria-label={t('instructor.lessons.moveDown')}
+                              onClick={() => moveLesson(course.slug, mod.id, lesson.id, 'down')}
+                            >
+                              <ArrowDown size={13} aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="tertiary"
+                              size="sm"
+                              aria-label={t('instructor.selfService.curriculum.duplicateLesson')}
+                              onClick={() => duplicateLesson(course.slug, mod.id, lesson.id)}
+                            >
+                              <Copy size={13} aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              aria-label={t('instructor.selfService.curriculum.deleteLesson')}
+                              onClick={() =>
+                                setConfirmDelete({ type: 'lesson', moduleId: mod.id, lessonId: lesson.id })
+                              }
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                            </Button>
+                            <Link
+                              to={`/instructor/courses/${course.slug}/lessons/${lesson.id}`}
+                              className="ui-btn ui-btn--primary ui-btn--sm"
+                            >
+                              <Edit3 size={14} aria-hidden="true" />{' '}
+                              {isAr ? 'الفيديو والملفات' : 'Video & Files'}
+                            </Link>
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Add Lesson inside Module */}
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const title = lessonDrafts[mod.id] ?? '';
-                      if (!title.trim()) return;
-                      addLesson(course.slug, mod.id, title, lessonTypes[mod.id] ?? 'video');
-                      setLessonDrafts((prev) => ({ ...prev, [mod.id]: '' }));
-                    }}
-                    style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
-                  >
-                    <input
-                      type="text"
-                      className="ui-field__control"
-                      style={{ flex: '1 1 200px' }}
-                      value={lessonDrafts[mod.id] ?? ''}
-                      onChange={(e) =>
-                        setLessonDrafts((prev) => ({ ...prev, [mod.id]: e.target.value }))
-                      }
-                      placeholder={t('instructor.lessons.addLessonPlaceholder')}
-                      aria-label={t('instructor.lessons.addLessonPlaceholder')}
-                    />
-                    <div style={{ flex: '0 1 170px' }}>
-                      <Select
-                        aria-label={t('instructor.selfService.curriculum.lessonType')}
-                        value={lessonTypes[mod.id] ?? 'video'}
-                        onChange={(e) =>
-                          setLessonTypes((prev) => ({
-                            ...prev,
-                            [mod.id]: e.target.value as LessonType,
-                          }))
-                        }
-                      >
-                        <option value="video">{t('instructor.selfService.curriculum.lessonTypes.video')}</option>
-                        <option value="reading">{t('instructor.selfService.curriculum.lessonTypes.reading')}</option>
-                        <option value="practice">{t('instructor.selfService.curriculum.lessonTypes.practice')}</option>
-                        <option value="mixed">{t('instructor.selfService.curriculum.lessonTypes.mixed')}</option>
-                      </Select>
+                      ))}
                     </div>
-                    <Button type="submit" variant="secondary" size="sm">
-                      <Plus size={14} aria-hidden="true" /> {t('instructor.lessons.addLessonBtn')}
-                    </Button>
-                  </form>
-                </>
-              ) : null}
+
+                    {/* Add Lesson inside Module */}
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const title = lessonDrafts[mod.id] ?? '';
+                        if (!title.trim()) return;
+                        addLesson(course.slug, mod.id, title, lessonTypes[mod.id] ?? 'video');
+                        setLessonDrafts((prev) => ({ ...prev, [mod.id]: '' }));
+                      }}
+                      style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}
+                    >
+                      <input
+                        type="text"
+                        className="ui-field__control"
+                        style={{ flex: '1 1 200px' }}
+                        value={lessonDrafts[mod.id] ?? ''}
+                        onChange={(e) =>
+                          setLessonDrafts((prev) => ({ ...prev, [mod.id]: e.target.value }))
+                        }
+                        placeholder={t('instructor.lessons.addLessonPlaceholder')}
+                        aria-label={t('instructor.lessons.addLessonPlaceholder')}
+                      />
+                      <div style={{ flex: '0 1 170px' }}>
+                        <Select
+                          aria-label={t('instructor.selfService.curriculum.lessonType')}
+                          value={lessonTypes[mod.id] ?? 'video'}
+                          onChange={(e) =>
+                            setLessonTypes((prev) => ({
+                              ...prev,
+                              [mod.id]: e.target.value as LessonType,
+                            }))
+                          }
+                        >
+                          <option value="video">{t('instructor.selfService.curriculum.lessonTypes.video')}</option>
+                          <option value="reading">{t('instructor.selfService.curriculum.lessonTypes.reading')}</option>
+                          <option value="practice">{t('instructor.selfService.curriculum.lessonTypes.practice')}</option>
+                          <option value="mixed">{t('instructor.selfService.curriculum.lessonTypes.mixed')}</option>
+                        </Select>
+                      </div>
+                      <Button type="submit" variant="secondary" size="sm">
+                        <Plus size={14} aria-hidden="true" /> {t('instructor.lessons.addLessonBtn')}
+                      </Button>
+                    </form>
+                  </>
+                ) : null}
             </Card>
           </div>
         );

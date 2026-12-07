@@ -1,12 +1,13 @@
 import { CheckCircle2, Lock, PlayCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useI18n } from '../../../app/providers/I18nProvider';
+import { formatDurationClock, getLessonDurationSeconds } from '../../../utils/videoDuration';
 
 export interface LessonItemProps {
   courseSlug: string;
   lessonId: string;
   title: string;
   durationMinutes: number;
+  durationSeconds?: number;
   isCompleted: boolean;
   isUnlocked: boolean;
   isActive?: boolean;
@@ -17,11 +18,14 @@ export function LessonItem({
   lessonId,
   title,
   durationMinutes,
+  durationSeconds,
   isCompleted,
   isUnlocked,
   isActive = false,
 }: LessonItemProps) {
-  const { t } = useI18n();
+  const exactDuration = formatDurationClock(
+    getLessonDurationSeconds({ durationSeconds, durationMinutes }),
+  );
 
   const content = (
     <>
@@ -43,8 +47,8 @@ export function LessonItem({
           {title}
         </span>
       </div>
-      <span className="text-caption" style={{ color: 'var(--text-secondary)', flexShrink: 0 }}>
-        {t('common.minutesShort', { count: durationMinutes })}
+      <span className="text-caption ltr-inline" style={{ color: 'var(--text-secondary)', flexShrink: 0 }}>
+        {exactDuration}
       </span>
     </>
   );

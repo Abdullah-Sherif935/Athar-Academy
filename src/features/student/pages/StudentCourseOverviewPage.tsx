@@ -128,6 +128,7 @@ export function StudentCourseOverviewPage() {
                           lessonId={lesson.id}
                           title={lesson.title[locale]}
                           durationMinutes={lesson.durationMinutes}
+                          durationSeconds={lesson.durationSeconds}
                           isCompleted={isCompleted}
                           isUnlocked={isUnlocked}
                         />

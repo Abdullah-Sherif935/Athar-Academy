@@ -197,6 +197,7 @@ export interface PlatformDemoContextValue {
       shortDescription: BilingualText;
       description: BilingualText;
       durationMinutes: number;
+      durationSeconds?: number;
       lessonType: LessonType;
       videoProvider: PlatformLesson['videoProvider'];
       videoUrl?: string;
@@ -1213,6 +1214,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
         shortDescription: BilingualText;
         description: BilingualText;
         durationMinutes: number;
+        durationSeconds?: number;
         lessonType: LessonType;
         videoProvider: PlatformLesson['videoProvider'];
         videoUrl?: string;
@@ -1302,6 +1304,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
             videoUrl: payload.videoUrl,
             videoSourceId: payload.videoSourceId,
             durationMinutes: payload.durationMinutes,
+            durationSeconds: payload.durationSeconds ?? payload.durationMinutes * 60,
             materialsNoteAr: payload.materialsNote.ar,
             materialsNoteEn: payload.materialsNote.en,
             isPreview: payload.isPreview,
@@ -1365,6 +1368,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
           description_ar: payload.description.ar,
           description_en: payload.description.en,
           duration_minutes: payload.durationMinutes,
+          duration_seconds: payload.durationSeconds ?? payload.durationMinutes * 60,
           lesson_type: payload.lessonType,
           video_provider: payload.videoProvider,
           video_url: payload.videoUrl ?? null,
@@ -2549,6 +2553,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
           shortDescription: rev.shortDescription,
           description: rev.description,
           durationMinutes: rev.durationMinutes,
+          durationSeconds: rev.durationSeconds ?? rev.durationMinutes * 60,
           lessonType: rev.lessonType,
           videoProvider: rev.videoProvider,
           videoUrl: rev.videoUrl,

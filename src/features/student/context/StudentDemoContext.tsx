@@ -35,6 +35,10 @@ import {
   type StudentNotification,
   type StudentNotificationPreferences,
 } from '../../../data/mock/student';
+import {
+  calculateWeightedCourseProgress,
+  type WeightedCourseProgress,
+} from '../../../utils/videoDuration';
 
 const DEMO_ACTIVE_KEY = 'athar-student-demo-active';
 
@@ -65,11 +69,7 @@ export interface StudentDemoContextValue {
   ) => { ok: boolean; reason?: 'enrolled' | 'pending' | 'closed' };
   toggleLessonComplete: (courseSlug: string, lessonId: string) => void;
   isLessonUnlocked: (courseSlug: string, lessonId: string) => boolean;
-  getCourseProgress: (courseSlug: string) => {
-    completed: number;
-    total: number;
-    percent: number;
-  };
+  getCourseProgress: (courseSlug: string) => WeightedCourseProgress;
   lessonNotes: Record<string, string>;
   saveLessonNote: (courseSlug: string, lessonId: string, note: string) => void;
   playbackPositions: Record<string, number>;
@@ -202,17 +202,17 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
   );
 
   const getCourseProgress = useCallback(
-    (courseSlug: string) => {
-      const lessonIds = getFlatPublishedLessonIds(courseSlug);
+    (courseSlug: string): WeightedCourseProgress => {
+      const course = platform.courses.find((c) => c.slug === courseSlug);
+      const publishedLessons = course
+        ? course.modules.flatMap((mod) =>
+            mod.lessons.filter((l) => l.status === 'published' && !l.isHiddenByAdmin),
+          )
+        : [];
       const record = platform.studentEnrolledCourses.find((item) => item.courseSlug === courseSlug);
-      const completed = record
-        ? record.completedLessonIds.filter((id) => lessonIds.includes(id)).length
-        : 0;
-      const total = lessonIds.length;
-      const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
-      return { completed, total, percent };
+      return calculateWeightedCourseProgress(publishedLessons, record?.completedLessonIds ?? []);
     },
-    [getFlatPublishedLessonIds, platform.studentEnrolledCourses],
+    [platform.courses, platform.studentEnrolledCourses],
   );
 
   const isLessonUnlocked = useCallback(

@@ -13,6 +13,7 @@ import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { DisciplineIcon } from '../../../components/shared';
 import { Alert, Badge, Button, Card, EmptyState, Modal, Textarea } from '../../../components/ui';
+import { formatDurationClock, getLessonDurationSeconds } from '../../../utils/videoDuration';
 import { EnrollmentStatusBadge } from '../components/EnrollmentStatusBadge';
 import { StudentPageHeader } from '../components/StudentPageHeader';
 import { useStudentDemo } from '../context/StudentDemoContext';
@@ -142,8 +143,8 @@ export function StudentExploreCourseDetailsPage() {
                         )}
                         <span>{lesson.title[locale]}</span>
                       </div>
-                      <span className="text-caption" style={{ color: 'var(--text-secondary)' }}>
-                        {t('common.minutesShort', { count: lesson.durationMinutes })}
+                      <span className="text-caption ltr-inline" style={{ color: 'var(--text-secondary)' }}>
+                        {formatDurationClock(getLessonDurationSeconds(lesson))}
                       </span>
                     </li>
                   ))}

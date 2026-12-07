@@ -18,6 +18,7 @@ import {
   SectionHeading,
 } from '../../../components/shared';
 import { Alert, Badge, Card, EmptyState } from '../../../components/ui';
+import { formatDurationClock, getLessonDurationSeconds } from '../../../utils/videoDuration';
 
 export function CourseDetailsPage() {
   const { slug = '' } = useParams();
@@ -120,57 +121,59 @@ export function CourseDetailsPage() {
             {/* Curriculum Preview */}
             <div className="details-stack" style={{ gap: 14 }}>
               <h2 className="text-h2">{t('courseDetails.curriculumTitle')}</h2>
-              {course.modules.map((mod) => {
-                const visibleLessons = mod.lessons.filter((l) => l.status === 'published');
-                return (
-                <div key={mod.id} className="curriculum-module">
-                  <div className="curriculum-module__head">
-                    <span>{mod.title[locale]}</span>
-                    <Badge variant="neutral">
-                      {visibleLessons.length > 0
-                        ? t('common.lessonsCount', { count: visibleLessons.length })
-                        : locale === 'ar'
-                          ? 'محتوى للمسجلين'
-                          : 'Enrolled Content'}
-                    </Badge>
-                  </div>
-                  <ul className="curriculum-lessons">
-                    {visibleLessons.length > 0 ? (
-                      visibleLessons.map((lesson) => (
-                      <li key={lesson.id} className="curriculum-lesson">
-                        <div className="curriculum-lesson__left">
-                          {lesson.isPreview ? (
-                            <PlayCircle size={18} style={{ color: 'var(--brand-blue)' }} aria-hidden="true" />
-                          ) : (
-                            <Lock size={16} style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
-                          )}
-                          <span>{lesson.title[locale]}</span>
+                {
+                  course.modules.map((mod) => {
+                    const visibleLessons = mod.lessons.filter((l) => l.status === 'published');
+                    return (
+                      <div key={mod.id} className="curriculum-module">
+                        <div className="curriculum-module__head">
+                          <span>{mod.title[locale]}</span>
+                          <Badge variant="neutral">
+                            {visibleLessons.length > 0
+                              ? t('common.lessonsCount', { count: visibleLessons.length })
+                              : locale === 'ar'
+                                ? 'محتوى للمسجلين'
+                                : 'Enrolled Content'}
+                          </Badge>
                         </div>
-                        <div className="section-header__meta">
-                          {lesson.isPreview ? (
-                            <Badge variant="teal">{t('common.freePreview')}</Badge>
-                          ) : null}
-                          <span className="text-caption" style={{ color: 'var(--text-secondary)' }}>
-                            {t('common.minutesShort', { count: lesson.durationMinutes })}
-                          </span>
-                        </div>
-                      </li>
-                      ))
+                        <ul className="curriculum-lessons">
+                              {
+                                visibleLessons.length > 0 ? (
+                                  visibleLessons.map((lesson) => (
+                                    <li key={lesson.id} className="curriculum-lesson">
+                                      <div className="curriculum-lesson__left">
+                                        {lesson.isPreview ? (
+                                          <PlayCircle size={18} style={{ color: 'var(--brand-blue)' }} aria-hidden="true" />
+                                        ) : (
+                                          <Lock size={16} style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
+                                        )}
+                                        <span>{lesson.title[locale]}</span>
+                                      </div>
+                                      <div className="section-header__meta">
+                                        {lesson.isPreview ? (
+                                          <Badge variant="teal">{t('common.freePreview')}</Badge>
+                                        ) : null}
+                                        <span className="text-caption ltr-inline" style={{ color: 'var(--text-secondary)' }}>
+                                          {formatDurationClock(getLessonDurationSeconds(lesson))}
+                                        </span>
+                                      </div>
+                                    </li>
+                            ))
                     ) : (
-                      <li className="curriculum-lesson">
-                        <div className="curriculum-lesson__left">
-                          <Lock size={15} style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
-                          <span className="text-caption" style={{ color: 'var(--text-secondary)' }}>
-                            {locale === 'ar'
-                              ? 'تُفتح دروس هذه الوحدة بعد اعتماد الالتحاق وتأكيد الدفع المباشر.'
-                              : 'Lessons in this module unlock after enrollment approval and direct payment confirmation.'}
-                          </span>
-                        </div>
-                      </li>
+                          <li className="curriculum-lesson">
+                            <div className="curriculum-lesson__left">
+                              <Lock size={15} style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
+                              <span className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                                {locale === 'ar'
+                                  ? 'تُفتح دروس هذه الوحدة بعد اعتماد الالتحاق وتأكيد الدفع المباشر.'
+                                  : 'Lessons in this module unlock after enrollment approval and direct payment confirmation.'}
+                              </span>
+                            </div>
+                          </li>
                     )}
-                  </ul>
-                </div>
-                );
+                        </ul>
+                      </div>
+              );
               })}
             </div>
 
@@ -302,12 +305,12 @@ export function CourseDetailsPage() {
                 <Alert variant="warning" title={locale === 'ar' ? 'التسجيل مغلق حاليًا' : 'Enrollment Currently Closed'} />
               )}
 
-              <Alert
-                variant="info"
-                title={locale === 'ar' ? 'الدفع المباشر مع المدرب' : 'Direct-to-Instructor Payment'}
-              >
-                {course.pricing.paymentInstructions[locale]}
-              </Alert>
+                <Alert
+                  variant="info"
+                  title={locale === 'ar' ? 'الدفع المباشر مع المدرب' : 'Direct-to-Instructor Payment'}
+                >
+                  {course.pricing.paymentInstructions[locale]}
+                </Alert>
             </Card>
           </aside>
         </div>

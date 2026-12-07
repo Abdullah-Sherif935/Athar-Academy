@@ -195,6 +195,10 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
       shortDescription: { ar: l.short_description_ar ?? '', en: l.short_description_en ?? '' },
       description: { ar: l.description_ar ?? '', en: l.description_en ?? '' },
       durationMinutes: l.duration_minutes ?? 15,
+      durationSeconds:
+        typeof l.duration_seconds === 'number' && l.duration_seconds > 0
+          ? l.duration_seconds
+          : (l.duration_minutes ?? 15) * 60,
       lessonType: (l.lesson_type as LessonType) ?? 'video',
       videoProvider: l.video_provider ?? 'youtube_unlisted',
       videoUrl: l.video_url ?? undefined,
@@ -707,6 +711,7 @@ export async function dbCreateLessonRevision(input: {
   videoUrl?: string;
   videoSourceId: string;
   durationMinutes: number;
+  durationSeconds?: number;
   materialsNoteAr: string;
   materialsNoteEn: string;
   isPreview: boolean;
@@ -732,6 +737,7 @@ export async function dbCreateLessonRevision(input: {
       video_url: input.videoUrl ?? null,
       video_source_id: input.videoSourceId,
       duration_minutes: input.durationMinutes,
+      duration_seconds: input.durationSeconds ?? input.durationMinutes * 60,
       materials_note_ar: input.materialsNoteAr,
       materials_note_en: input.materialsNoteEn,
       is_preview: input.isPreview,

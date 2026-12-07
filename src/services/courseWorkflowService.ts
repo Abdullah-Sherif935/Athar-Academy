@@ -73,6 +73,7 @@ export interface PendingAdminCourseReview {
       videoUrl: string | null;
       videoSourceId: string;
       durationMinutes: number;
+      durationSeconds?: number;
       isPreview: boolean;
       status: string;
       resources: LessonResourceItem[];
@@ -311,6 +312,10 @@ export async function fetchPendingCoursesForAdmin(): Promise<{
       videoUrl: l.video_url ?? null,
       videoSourceId: l.video_source_id ?? '',
       durationMinutes: l.duration_minutes ?? 15,
+      durationSeconds:
+        typeof l.duration_seconds === 'number' && l.duration_seconds > 0
+          ? l.duration_seconds
+          : (l.duration_minutes ?? 15) * 60,
       isPreview: Boolean(l.is_preview),
       status: l.status,
       resources: resourcesByLesson.get(l.id) ?? [],

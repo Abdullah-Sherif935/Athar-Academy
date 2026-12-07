@@ -1,8 +1,8 @@
 import { Award, BarChart3, BookOpen, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { Card } from '../../../components/ui';
-import { getCourseBySlug } from '../../../data/mock';
 import { MOCK_WEEKLY_ACTIVITY } from '../../../data/mock/student';
 import { CourseProgressBar } from '../components/CourseProgressBar';
 import { LearningStatCard } from '../components/LearningStatCard';
@@ -11,17 +11,29 @@ import { useStudentDemo } from '../context/StudentDemoContext';
 
 export function LearningProgressPage() {
   const { t, locale } = useI18n();
+  const { courses } = usePlatformDemo();
   const { enrolledCourses, getCourseProgress } = useStudentDemo();
 
   const stats = enrolledCourses.map((rec) => ({
     record: rec,
-    course: getCourseBySlug(rec.courseSlug),
+    course: courses.find((c) => c.slug === rec.courseSlug),
     progress: getCourseProgress(rec.courseSlug),
   }));
 
   const totalLessons = stats.reduce((s, x) => s + x.progress.total, 0);
   const completedLessons = stats.reduce((s, x) => s + x.progress.completed, 0);
-  const overallPercent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+  const totalWeightSeconds = stats.reduce((s, x) => s + x.progress.totalSeconds, 0);
+  const completedWeightSeconds = stats.reduce((s, x) => s + x.progress.completedSeconds, 0);
+  const overallPercent =
+    totalLessons === 0
+      ? 0
+      : completedLessons >= totalLessons
+        ? 100
+        : completedLessons === 0
+          ? 0
+          : totalWeightSeconds > 0
+            ? Math.min(99, Math.max(1, Math.round((completedWeightSeconds / totalWeightSeconds) * 100)))
+            : Math.round((completedLessons / totalLessons) * 100);
   const completedCourses = stats.filter(
     (x) => x.progress.total > 0 && x.progress.completed >= x.progress.total,
   ).length;

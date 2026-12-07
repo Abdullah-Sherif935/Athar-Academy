@@ -2,8 +2,8 @@ import { Award, BookOpen, Calendar, CheckCircle2, Mail, MessageSquare } from 'lu
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { useI18n } from '../../../app/providers/I18nProvider';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { Badge, Card } from '../../../components/ui';
-import { getCourseBySlug } from '../../../data/mock';
 import { AnnouncementCard } from '../components/AnnouncementCard';
 import { ConversationListItem } from '../components/ConversationListItem';
 import { EnrolledCourseCard } from '../components/EnrolledCourseCard';
@@ -14,13 +14,25 @@ import { useStudentDemo } from '../context/StudentDemoContext';
 export function StudentDashboardPage() {
   const { t, locale } = useI18n();
   const { user } = useAuth();
+  const { courses } = usePlatformDemo();
   const { profile, enrolledCourses, getCourseProgress, posts, conversations, certificates } =
     useStudentDemo();
 
   const progressList = enrolledCourses.map((rec) => getCourseProgress(rec.courseSlug));
   const totalLessons = progressList.reduce((sum, p) => sum + p.total, 0);
   const completedLessons = progressList.reduce((sum, p) => sum + p.completed, 0);
-  const overallPercent = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+  const totalWeightSeconds = progressList.reduce((sum, p) => sum + p.totalSeconds, 0);
+  const completedWeightSeconds = progressList.reduce((sum, p) => sum + p.completedSeconds, 0);
+  const overallPercent =
+    totalLessons === 0
+      ? 0
+      : completedLessons >= totalLessons
+        ? 100
+        : completedLessons === 0
+          ? 0
+          : totalWeightSeconds > 0
+            ? Math.min(99, Math.max(1, Math.round((completedWeightSeconds / totalWeightSeconds) * 100)))
+            : Math.round((completedLessons / totalLessons) * 100);
 
   const inProgressRecords = enrolledCourses.filter((rec) => {
     const p = getCourseProgress(rec.courseSlug);
@@ -86,7 +98,7 @@ export function StudentDashboardPage() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {upcomingItems.map((rec) => {
-              const course = getCourseBySlug(rec.courseSlug);
+              const course = courses.find((c) => c.slug === rec.courseSlug);
               if (!course || !rec.upcomingActivity) return null;
               return (
                 <Link
@@ -144,7 +156,7 @@ export function StudentDashboardPage() {
             <AnnouncementCard
               key={post.id}
               post={post}
-              courseTitle={getCourseBySlug(post.courseSlug)?.title[locale]}
+              courseTitle={courses.find((c) => c.slug === post.courseSlug)?.title[locale]}
             />
           ))}
         </div>

@@ -117,6 +117,7 @@ export interface InstructorDemoContextValue {
       shortDescription: BilingualText;
       description: BilingualText;
       durationMinutes: number;
+      durationSeconds?: number;
       lessonType: LessonType;
       videoProvider: PlatformLesson['videoProvider'];
       videoUrl?: string;
@@ -371,6 +372,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
         shortDescription: BilingualText;
         description: BilingualText;
         durationMinutes: number;
+        durationSeconds?: number;
         lessonType: LessonType;
         videoProvider: PlatformLesson['videoProvider'];
         videoUrl?: string;
@@ -465,13 +467,13 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
 
   const rejectEnrollment = useCallback(
     (requestId: string, reason?: string) =>
-    platform.rejectEnrollmentRequest(requestId, reason, 'instructor', actorSlug),
+      platform.rejectEnrollmentRequest(requestId, reason, 'instructor', actorSlug),
     [actorSlug, platform],
   );
 
   const cancelEnrollment = useCallback(
     (requestId: string, reason?: string) =>
-    platform.cancelEnrollmentRequest(requestId, 'instructor', actorSlug, reason),
+      platform.cancelEnrollmentRequest(requestId, 'instructor', actorSlug, reason),
     [actorSlug, platform],
   );
 

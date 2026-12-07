@@ -91,6 +91,7 @@ export interface LessonRevisionDraft {
   shortDescription: BilingualText;
   description: BilingualText;
   durationMinutes: number;
+  durationSeconds?: number;
   lessonType: LessonType;
   videoProvider: VideoProviderType;
   videoUrl?: string;
@@ -176,6 +177,7 @@ export interface PlatformLesson {
   shortDescription?: BilingualText;
   description: BilingualText;
   durationMinutes: number;
+  durationSeconds?: number;
   lessonType?: LessonType;
   videoProvider: VideoProviderType;
   videoUrl?: string;
