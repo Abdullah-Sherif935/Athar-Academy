@@ -89,6 +89,13 @@ export const studentEn = {
     lockedBannerBody: 'Complete the preceding lesson to unlock this lesson.',
     downloadDemo: 'Download Resource',
     downloadDemoAlert: 'This resource does not have an attached file or link yet.',
+    protectionNotice:
+      'This content is protected and linked to your account — recording or redistribution is prohibited',
+    protectionScreenshotNotice: 'Protected content — capture attempts are logged',
+    protectionTabHiddenTitle: 'Playback paused to protect content',
+    protectionTabHiddenBody:
+      'Video playback was paused while you were away from this tab. Click below to resume watching.',
+    protectionResumeBtn: 'Resume Watching',
   },
   progress: {
     title: 'Learning Progress',

@@ -30,7 +30,7 @@ export function LessonClassroomPage() {
   const { courseId = '', lessonId = '' } = useParams();
   const navigate = useNavigate();
   const { t, locale, dir } = useI18n();
-  const { courses, isHydratingLiveData } = usePlatformDemo();
+  const { courses, isHydratingLiveData, getCourseDbId } = usePlatformDemo();
   const {
     enrolledCourses,
     isLessonUnlocked,
@@ -166,6 +166,8 @@ export function LessonClassroomPage() {
               posterUrl={currentLesson.posterUrl}
               lessonTitle={currentLesson.title[locale]}
               courseCode={course.code}
+              courseId={getCourseDbId(course.slug)}
+              lessonId={currentLesson.id}
               initialSeconds={savedSeconds}
               expectedDurationSeconds={lessonDurationSeconds}
               initialWatchProgress={savedWatch}

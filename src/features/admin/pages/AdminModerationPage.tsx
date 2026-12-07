@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
+import { ContentProtectionSummaryCard } from '../../../components/shared/ContentProtectionSummaryCard';
 import { YouTubeVideoPreview } from '../../../components/shared/YouTubeVideoPreview';
 import {
   Alert,
@@ -470,6 +471,8 @@ export function AdminModerationPage() {
           })}
         </div>
       )}
+
+      <ContentProtectionSummaryCard />
 
       <Modal
         isOpen={Boolean(modalAction)}

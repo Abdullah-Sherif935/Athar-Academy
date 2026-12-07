@@ -89,6 +89,11 @@ export const studentAr = {
     lockedBannerBody: 'أكمل الدرس السابق في التسلسل لفتح هذا الدرس.',
     downloadDemo: 'تحميل المورد',
     downloadDemoAlert: 'لا يوجد ملف أو رابط مرفق لهذا المورد حاليًا.',
+    protectionNotice: 'هذا المحتوى محمي ومرتبط بحسابك — يُمنع تصويره أو إعادة نشره',
+    protectionScreenshotNotice: 'المحتوى محمي — يتم تسجيل محاولات التصوير',
+    protectionTabHiddenTitle: 'تم إيقاف التشغيل مؤقتًا لحماية المحتوى',
+    protectionTabHiddenBody: 'تم إيقاف الفيديو مؤقتًا عند مغادرة الصفحة. اضغط لاستئناف المشاهدة.',
+    protectionResumeBtn: 'استئناف المشاهدة',
   },
   progress: {
     title: 'التقدم التعليمي والإحصائيات',

@@ -3,11 +3,14 @@ import {
   ArrowLeft,
   ArrowRight,
   BookmarkCheck,
+  Lock,
   Play,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAuth } from '../../../../app/providers/AuthProvider';
 import { useI18n } from '../../../../app/providers/I18nProvider';
 import { Badge } from '../../../../components/ui';
 import { getSignedResourceUrl } from '../../../../services/lmsService';
@@ -19,6 +22,8 @@ import {
   type LessonWatchProgress,
   type WatchRange,
 } from '../../../../utils/watchTracker';
+import { useContentProtection } from '../../hooks/useContentProtection';
+import { DynamicWatermark } from './DynamicWatermark';
 import { extractYouTubeId } from './extractYouTubeId';
 import { formatPlayerTime, PlayerControls } from './PlayerControls';
 import type { PlayerPlaybackState, VideoPlayerAdapter, VideoProvider } from './types';
@@ -46,6 +51,9 @@ export interface LessonPlayerProps {
   posterUrl?: string | null;
   lessonTitle: string;
   courseCode?: string;
+  courseId?: string;
+  lessonId?: string;
+  disableContentProtection?: boolean;
   initialSeconds?: number;
   expectedDurationSeconds?: number;
   initialWatchProgress?: LessonWatchProgress;
@@ -63,6 +71,9 @@ export function LessonPlayer({
   posterUrl,
   lessonTitle,
   courseCode,
+  courseId,
+  lessonId,
+  disableContentProtection = false,
   initialSeconds = 0,
   expectedDurationSeconds,
   initialWatchProgress,
@@ -73,9 +84,20 @@ export function LessonPlayer({
   onWatchProgressChange,
   onWatchProgressSave,
 }: LessonPlayerProps) {
+  const { user, profile, primaryRole } = useAuth();
   const { t, locale, dir } = useI18n();
   const isAr = locale === 'ar';
   const { ensureLoaded } = useYouTubeApi();
+  const isProtectedStudent = Boolean(
+    user && primaryRole === 'student' && !disableContentProtection,
+  );
+  const watermarkStudentName =
+    (isAr ? profile?.full_name_ar : profile?.full_name_en) ||
+    profile?.full_name_en ||
+    profile?.full_name_ar ||
+    user?.email ||
+    '';
+  const watermarkStudentEmail = profile?.email || user?.email || '';
 
   const youtubeId = provider === 'youtube' ? extractYouTubeId(videoRef) : null;
   const hasPlayableSource = provider === 'youtube' ? Boolean(youtubeId) : Boolean(videoRef?.trim());
@@ -611,6 +633,24 @@ export function LessonPlayer({
   }, [flushPosition]);
 
   // User actions
+  const handleProtectionPause = useCallback(() => {
+    const adapter = adapterRef.current;
+    if (!adapter || !isReady) return;
+    clearRevealTimer();
+    setCoverVisible(true);
+    setPlaybackState('paused');
+    adapter.pause();
+  }, [clearRevealTimer, isReady]);
+
+  const { shieldVisible, shieldReason, dismissShield } = useContentProtection({
+    enabled: isProtectedStudent && hasPlayableSource,
+    containerRef: wrapperRef,
+    isPlaying,
+    onPausePlayback: handleProtectionPause,
+    courseId,
+    lessonId,
+  });
+
   const handleActivateAndPlay = useCallback(() => {
     if (!hasActivated) {
       setHasActivated(true);
@@ -626,6 +666,11 @@ export function LessonPlayer({
     }
     adapter.play();
   }, [hasActivated, isEnded, isReady]);
+
+  const handleResumeFromShield = useCallback(() => {
+    dismissShield();
+    handleActivateAndPlay();
+  }, [dismissShield, handleActivateAndPlay]);
 
   const handleTogglePlay = useCallback(() => {
     if (!hasActivated) {
@@ -835,19 +880,20 @@ export function LessonPlayer({
   } as React.CSSProperties;
 
   return (
-    <div
-      ref={wrapperRef}
-      className="athar-lp"
-      role="region"
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
-      onMouseMove={scheduleControlsHide}
-      aria-label={
-        isAr
-          ? `مشغل أكاديمية أثر التعليمي: ${lessonTitle}`
-          : `ATHAR ACADEMY Learning Player: ${lessonTitle}`
-      }
-    >
+    <div className="athar-lp-outer">
+      <div
+        ref={wrapperRef}
+        className="athar-lp"
+        role="region"
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+        onMouseMove={scheduleControlsHide}
+        aria-label={
+          isAr
+            ? `مشغل أكاديمية أثر التعليمي: ${lessonTitle}`
+            : `ATHAR ACADEMY Learning Player: ${lessonTitle}`
+        }
+      >
       {/* Branded Top Bar */}
       <div className="athar-lp__header">
         <div className="athar-lp__brand">
@@ -999,6 +1045,48 @@ export function LessonPlayer({
             </div>
           )}
         </div>
+
+        {/* Dynamic Student Watermark (stays visible in fullscreen, pointer-events: none) */}
+        <DynamicWatermark
+          enabled={isProtectedStudent}
+          studentName={watermarkStudentName}
+          studentEmail={watermarkStudentEmail}
+          userId={user?.id ?? ''}
+          isFullscreen={isFullscreen}
+        />
+
+        {/* Privacy Shield Overlay (inside fullscreen container) */}
+        {shieldVisible ? (
+          <div className="athar-lp__privacy-shield" role="alert" aria-live="assertive">
+            <div className="athar-lp__privacy-card">
+              <div className="athar-lp__privacy-icon" aria-hidden="true">
+                <Lock size={24} />
+              </div>
+              {shieldReason === 'screenshot' ? (
+                <div className="athar-lp__privacy-title">
+                  {t('student.classroom.protectionScreenshotNotice')}
+                </div>
+              ) : (
+                <>
+                  <div className="athar-lp__privacy-title">
+                    {t('student.classroom.protectionTabHiddenTitle')}
+                  </div>
+                  <p className="athar-lp__privacy-sub">
+                    {t('student.classroom.protectionTabHiddenBody')}
+                  </p>
+                  <button
+                    type="button"
+                    className="athar-lp__cta athar-lp__cta--primary"
+                    onClick={handleResumeFromShield}
+                  >
+                    <Play size={16} fill="currentColor" aria-hidden="true" />
+                    <span>{t('student.classroom.protectionResumeBtn')}</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        ) : null}
       </div>
 
       {/* Branded Custom Controls Bar */}
@@ -1042,6 +1130,14 @@ export function LessonPlayer({
           {isAr
             ? `تنبيه: التقديم السريع لا يُحتسب ضمن نسبة المشاهدة المطلوبة (${REQUIRED_VIDEO_WATCH_PERCENT}%) لإتمام الدرس.`
             : `Note: Skipping ahead does not count toward the required ${REQUIRED_VIDEO_WATCH_PERCENT}% watch verification.`}
+        </div>
+      ) : null}
+      </div>
+
+      {isProtectedStudent ? (
+        <div className="athar-lp__protection-notice">
+          <ShieldCheck size={14} aria-hidden="true" />
+          <span>{t('student.classroom.protectionNotice')}</span>
         </div>
       ) : null}
     </div>

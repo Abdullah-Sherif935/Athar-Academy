@@ -2,7 +2,9 @@ import { Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { SearchBar } from '../../../components/shared';
+import { ContentProtectionSummaryCard } from '../../../components/shared/ContentProtectionSummaryCard';
 import { Badge, Card, EmptyState } from '../../../components/ui';
 import { CourseProgressBar } from '../../student/components/CourseProgressBar';
 import { StudentPageHeader } from '../../student/components/StudentPageHeader';
@@ -10,6 +12,7 @@ import { useInstructorDemo } from '../context/InstructorDemoContext';
 
 export function InstructorStudentsPage() {
   const { t, locale } = useI18n();
+  const { getCourseDbId } = usePlatformDemo();
   const { students, assignedCourses, getAssignedCourse } = useInstructorDemo();
 
   const [query, setQuery] = useState('');
@@ -160,6 +163,10 @@ export function InstructorStudentsPage() {
           description={t('coursesPage.emptyDescription')}
         />
       )}
+
+      <ContentProtectionSummaryCard
+        courseId={courseFilter === 'all' ? null : (getCourseDbId(courseFilter) ?? null)}
+      />
     </div>
   );
 }

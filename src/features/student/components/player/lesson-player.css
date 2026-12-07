@@ -3,6 +3,13 @@
    Brand tokens: Deep Navy #142B4A · Brand Blue #2563EB · Brand Teal #16B8A6
    ============================================================================ */
 
+.athar-lp-outer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
 .athar-lp {
   display: flex;
   flex-direction: column;
@@ -14,6 +21,7 @@
   box-shadow: 0 12px 32px rgba(11, 18, 32, 0.22);
   color: #f8fafc;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .athar-lp:focus-visible {
@@ -510,12 +518,140 @@
   }
 }
 
+/* Dynamic Watermark Layer (stays inside fullscreen stage, non-interactive) */
+.athar-lp__wm-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+
+.athar-lp__wm-tile {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.035;
+  pointer-events: none;
+  user-select: none;
+}
+
+.athar-lp__wm-text {
+  position: absolute;
+  max-width: 88%;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.015em;
+  color: #ffffff;
+  opacity: 0.16;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.78), 0 0 8px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 1s ease;
+}
+
+.athar-lp__wm-text--hidden {
+  opacity: 0;
+}
+
+.athar-lp:fullscreen .athar-lp__wm-text,
+.athar-lp__wm-layer--fs .athar-lp__wm-text {
+  font-size: 14px;
+}
+
+@media (max-width: 520px) {
+  .athar-lp__wm-text {
+    white-space: normal;
+    text-align: center;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+}
+
+/* Privacy Shield Overlay (inside fullscreen stage) */
+.athar-lp__privacy-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(11, 18, 32, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: #f8fafc;
+  transition: opacity 0.2s ease;
+}
+
+.athar-lp__privacy-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  max-width: 44ch;
+}
+
+.athar-lp__privacy-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.18);
+  border: 1px solid rgba(147, 197, 253, 0.32);
+  color: #93c5fd;
+}
+
+.athar-lp__privacy-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.45;
+}
+
+.athar-lp__privacy-sub {
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* Subtle content-protection notice below the player */
+.athar-lp__protection-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 4px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.athar-lp__protection-notice svg {
+  flex-shrink: 0;
+  color: var(--brand-teal);
+  opacity: 0.85;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .athar-lp__cover,
   .athar-lp__controls,
   .athar-lp__big-play,
   .athar-lp__btn,
-  .athar-lp__cta {
+  .athar-lp__cta,
+  .athar-lp__wm-text,
+  .athar-lp__privacy-shield {
     transition: none;
   }
 

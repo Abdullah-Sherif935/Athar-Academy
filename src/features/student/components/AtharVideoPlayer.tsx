@@ -9,6 +9,9 @@ export interface AtharVideoPlayerProps {
   posterUrl?: string | null;
   lessonTitle: string;
   courseCode?: string;
+  courseId?: string;
+  lessonId?: string;
+  disableContentProtection?: boolean;
   initialSeconds?: number;
   expectedDurationSeconds?: number;
   initialWatchProgress?: LessonWatchProgress;
@@ -27,6 +30,9 @@ export function AtharVideoPlayer({
   posterUrl,
   lessonTitle,
   courseCode,
+  courseId,
+  lessonId,
+  disableContentProtection,
   initialSeconds = 0,
   expectedDurationSeconds,
   initialWatchProgress,
@@ -44,6 +50,9 @@ export function AtharVideoPlayer({
       posterUrl={posterUrl}
       lessonTitle={lessonTitle}
       courseCode={courseCode}
+      courseId={courseId}
+      lessonId={lessonId}
+      disableContentProtection={disableContentProtection}
       initialSeconds={initialSeconds}
       expectedDurationSeconds={expectedDurationSeconds}
       initialWatchProgress={initialWatchProgress}
