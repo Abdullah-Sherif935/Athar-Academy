@@ -16,6 +16,7 @@ import { Alert, Badge, Button, Card, EmptyState, Textarea } from '../../../compo
 import { getSignedResourceUrl } from '../../../services/lmsService';
 import { formatDurationClock, getLessonDurationSeconds } from '../../../utils/videoDuration';
 import {
+  calculateWatchPercent,
   lessonRequiresVideoWatch,
   REQUIRED_VIDEO_WATCH_PERCENT,
   type LessonWatchProgress,
@@ -110,13 +111,17 @@ export function LessonClassroomPage() {
   const nextUnlocked = nextId ? isLessonUnlocked(course.slug, nextId) : false;
   const lessonDurationSeconds = getLessonDurationSeconds(currentLesson);
   const requiresVideoWatch = lessonRequiresVideoWatch(currentLesson);
-  const effectiveWatchedSeconds = Math.max(
-    savedWatch?.watchedSeconds ?? 0,
-    liveWatch?.watchedSeconds ?? 0,
-  );
+  const savedClampedSec = Math.min(lessonDurationSeconds, savedWatch?.watchedSeconds ?? 0);
+  const liveClampedSec = Math.min(lessonDurationSeconds, liveWatch?.watchedSeconds ?? 0);
+  const effectiveWatchedSeconds = Math.max(savedClampedSec, liveClampedSec);
+  const derivedWatchPercent = calculateWatchPercent(effectiveWatchedSeconds, lessonDurationSeconds);
   const currentWatchPercent = isCompleted
     ? 100
-    : Math.max(savedWatch?.watchPercent ?? 0, liveWatch?.watchPercent ?? 0);
+    : Math.max(
+        savedWatch?.watchPercent ?? 0,
+        liveWatch?.watchPercent ?? 0,
+        derivedWatchPercent,
+      );
   const canMarkComplete =
     isCompleted || !requiresVideoWatch || currentWatchPercent >= REQUIRED_VIDEO_WATCH_PERCENT;
 
@@ -174,9 +179,7 @@ export function LessonClassroomPage() {
                 savePlaybackPosition(course.slug, currentLesson.id, sec);
               }}
               onWatchProgressChange={(progress) => {
-                setLiveWatch((prev) =>
-                  prev && prev.watchedSeconds >= progress.watchedSeconds ? prev : progress,
-                );
+                setLiveWatch(progress);
                 if (progress.watchPercent >= REQUIRED_VIDEO_WATCH_PERCENT) {
                   setWatchGateAlert(null);
                 }

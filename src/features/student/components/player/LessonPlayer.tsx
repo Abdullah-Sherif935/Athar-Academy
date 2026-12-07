@@ -102,6 +102,7 @@ export function LessonPlayer({
   const lastPlayHeadRef = useRef<number | null>(null);
   const lastWallMsRef = useRef<number | null>(null);
   const playbackRateRef = useRef<number>(1);
+  const durationRef = useRef<number>(0);
   const expectedDurRef = useRef<number>(expectedDurationSeconds ?? 0);
   const skipNoticeTimerRef = useRef<number | null>(null);
   const [skipNotice, setSkipNotice] = useState(false);
@@ -174,11 +175,17 @@ export function LessonPlayer({
     setControlsVisible(true);
     setErrorMsg(null);
     setDuration(0);
+    durationRef.current = 0;
     setCurrentTime(nextSec);
     setLastSavedLabel(nextSec > 0 ? formatPlayerTime(nextSec) : null);
-    watchedRangesRef.current = initialWatchProgress?.watchedRanges ?? [];
-    watchedSecondsRef.current = initialWatchProgress?.watchedSeconds ?? 0;
-    lastSavedWatchedRef.current = initialWatchProgress?.watchedSeconds ?? 0;
+    const initCap = expectedDurRef.current > 0 ? expectedDurRef.current : undefined;
+    const initRanges = mergeWatchRanges(initialWatchProgress?.watchedRanges ?? [], [], initCap);
+    const initSec = initCap
+      ? Math.min(initCap, Math.max(initialWatchProgress?.watchedSeconds ?? 0, sumWatchRanges(initRanges, initCap)))
+      : Math.max(initialWatchProgress?.watchedSeconds ?? 0, sumWatchRanges(initRanges));
+    watchedRangesRef.current = initRanges;
+    watchedSecondsRef.current = initSec;
+    lastSavedWatchedRef.current = initSec;
     lastPlayHeadRef.current = null;
     lastWallMsRef.current = null;
     setSkipNotice(false);
@@ -189,14 +196,18 @@ export function LessonPlayer({
     if (!initialWatchProgress) return;
     const cap = expectedDurRef.current > 0 ? expectedDurRef.current : undefined;
     const merged = mergeWatchRanges(watchedRangesRef.current, initialWatchProgress.watchedRanges, cap);
-    const mergedSec = Math.max(
+    const rawSec = Math.max(
       watchedSecondsRef.current,
       initialWatchProgress.watchedSeconds,
       sumWatchRanges(merged, cap),
     );
+    const mergedSec = cap ? Math.min(cap, rawSec) : rawSec;
     watchedRangesRef.current = merged;
     watchedSecondsRef.current = mergedSec;
-    lastSavedWatchedRef.current = Math.max(lastSavedWatchedRef.current, initialWatchProgress.watchedSeconds);
+    lastSavedWatchedRef.current = Math.min(
+      cap ?? Number.POSITIVE_INFINITY,
+      Math.max(lastSavedWatchedRef.current, initialWatchProgress.watchedSeconds),
+    );
   }, [initialWatchProgress]);
 
   // Late hydration of initialSeconds (e.g. Supabase progress resolves after mount)
@@ -259,10 +270,14 @@ export function LessonPlayer({
   }, []);
 
   const flushWatchProgress = useCallback((force = false, explicitSec?: number) => {
-    const watchedSec = watchedSecondsRef.current;
+    const durCap =
+      expectedDurRef.current > 0
+        ? expectedDurRef.current
+        : Math.max(1, Math.round(durationRef.current));
+    const watchedSec = Math.min(durCap, watchedSecondsRef.current);
     if (!force && watchedSec <= lastSavedWatchedRef.current) return;
-    const durCap = expectedDurRef.current > 0 ? expectedDurRef.current : Math.max(1, Math.round(duration));
     const pct = calculateWatchPercent(watchedSec, durCap);
+    watchedSecondsRef.current = watchedSec;
     lastSavedWatchedRef.current = watchedSec;
     const playbackSec =
       explicitSec !== undefined ? Math.max(0, Math.floor(explicitSec)) : currentSecRef.current;
@@ -274,7 +289,7 @@ export function LessonPlayer({
       },
       playbackSec,
     );
-  }, [duration]);
+  }, []);
 
   const flushPosition = useCallback((minDelta: number, explicitSec?: number) => {
     const adapter = adapterRef.current;
@@ -295,6 +310,14 @@ export function LessonPlayer({
     setLastSavedLabel(formatPlayerTime(rounded));
     onSaveRef.current?.(rounded);
   }, [flushWatchProgress]);
+
+  useEffect(() => {
+    return () => {
+      if (skipNoticeTimerRef.current !== null) {
+        window.clearTimeout(skipNoticeTimerRef.current);
+      }
+    };
+  }, []);
 
   // Sync fullscreen state with our wrapper element
   useEffect(() => {
@@ -344,17 +367,21 @@ export function LessonPlayer({
         const unsubReady = adapter.on('ready', ({ duration: dur, availableRates: rates, volume: vol, muted }) => {
           if (cancelled) return;
           setIsReady(true);
-          if (dur > 0) setDuration(dur);
+          if (dur > 0) {
+            durationRef.current = dur;
+            setDuration(dur);
+          }
           if (rates.length > 0) setAvailableRates(rates);
           setVolume(vol);
           setIsMuted(muted);
 
           const resumeSec = initialSecRef.current;
-          if (resumeSec > 0 && restoredForRef.current !== youtubeId) {
+          const safeResume = dur > 0 && resumeSec >= dur - 2 ? 0 : resumeSec;
+          if (safeResume > 0 && restoredForRef.current !== youtubeId) {
             restoredForRef.current = youtubeId;
-            adapter.seek(resumeSec);
-            currentSecRef.current = resumeSec;
-            setCurrentTime(resumeSec);
+            adapter.seek(safeResume);
+            currentSecRef.current = safeResume;
+            setCurrentTime(safeResume);
           }
           adapter.play();
         });
@@ -364,7 +391,10 @@ export function LessonPlayer({
           if (state === 'playing') {
             setPlaybackState('playing');
             const dur = adapter.getDuration();
-            if (dur > 0) setDuration(dur);
+            if (dur > 0) {
+              durationRef.current = dur;
+              setDuration(dur);
+            }
             // Keep opaque cover until confirmed PLAYING + short delay so YouTube's
             // transient start/resume title bar never flashes into view.
             clearRevealTimer();
@@ -375,9 +405,39 @@ export function LessonPlayer({
             clearRevealTimer();
             setCoverVisible(true);
             setPlaybackState('ended');
-            const dur = Math.floor(adapter.getDuration());
+            const dur = Math.round(adapter.getDuration());
             if (dur > 0) {
-              flushPosition(1, dur);
+              durationRef.current = dur;
+              const effectiveTotal = Math.max(expectedDurRef.current, dur);
+              if (
+                lastPlayHeadRef.current !== null &&
+                dur > lastPlayHeadRef.current &&
+                dur - lastPlayHeadRef.current <= 3.5
+              ) {
+                const nextRanges = mergeWatchRanges(
+                  watchedRangesRef.current,
+                  [[lastPlayHeadRef.current, dur]],
+                  effectiveTotal,
+                );
+                const nextWatched = Math.min(
+                  effectiveTotal,
+                  Math.max(
+                    Math.min(effectiveTotal, watchedSecondsRef.current),
+                    sumWatchRanges(nextRanges, effectiveTotal),
+                  ),
+                );
+                const nextPct = calculateWatchPercent(nextWatched, effectiveTotal);
+                watchedRangesRef.current = nextRanges;
+                watchedSecondsRef.current = nextWatched;
+                onWatchChangeRef.current?.({
+                  watchedSeconds: nextWatched,
+                  watchedRanges: nextRanges,
+                  watchPercent: nextPct,
+                });
+              }
+              flushWatchProgress(true, dur);
+              lastSavedSecRef.current = dur;
+              setLastSavedLabel(formatPlayerTime(dur));
             }
             // Immediately seek to 0 & pause to suppress YouTube's end-screen suggestions
             adapter.seek(0);
@@ -439,7 +499,7 @@ export function LessonPlayer({
       adapterRef.current?.destroy();
       adapterRef.current = null;
     };
-  }, [clearRevealTimer, ensureLoaded, flushPosition, hasActivated, hasPlayableSource, isAr, locale, provider, reloadNonce, youtubeId]);
+  }, [clearRevealTimer, ensureLoaded, flushPosition, flushWatchProgress, hasActivated, hasPlayableSource, isAr, locale, provider, reloadNonce, youtubeId]);
 
   // Progress bar & anti-skip real watch interval tracking (250ms) ONLY while playing
   useEffect(() => {
@@ -455,6 +515,7 @@ export function LessonPlayer({
       const dur = adapter.getDuration();
       const nowMs = Date.now();
       if (Number.isFinite(dur) && dur > 0) {
+        durationRef.current = dur;
         setDuration(dur);
       }
       if (Number.isFinite(now) && now >= 0) {
@@ -481,12 +542,11 @@ export function LessonPlayer({
               [[lastPlayHeadRef.current, now]],
               effectiveTotal,
             );
-            const nextWatched = Math.max(
-              watchedSecondsRef.current,
-              sumWatchRanges(nextRanges, effectiveTotal),
-            );
-            if (nextWatched > watchedSecondsRef.current) {
-              const prevPct = calculateWatchPercent(watchedSecondsRef.current, effectiveTotal);
+            const prevWatchedClamped = Math.min(effectiveTotal, watchedSecondsRef.current);
+            const summed = sumWatchRanges(nextRanges, effectiveTotal);
+            const nextWatched = Math.min(effectiveTotal, Math.max(prevWatchedClamped, summed));
+            if (nextWatched !== watchedSecondsRef.current || nextRanges.length !== watchedRangesRef.current.length) {
+              const prevPct = calculateWatchPercent(prevWatchedClamped, effectiveTotal);
               const nextPct = calculateWatchPercent(nextWatched, effectiveTotal);
               watchedRangesRef.current = nextRanges;
               watchedSecondsRef.current = nextWatched;

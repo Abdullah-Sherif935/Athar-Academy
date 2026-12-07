@@ -365,8 +365,8 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
         const existing = prev[key];
         if (
           existing &&
-          existing.watchedSeconds >= progress.watchedSeconds &&
-          existing.watchPercent >= progress.watchPercent
+          existing.watchPercent > progress.watchPercent &&
+          existing.watchedSeconds === progress.watchedSeconds
         ) {
           return prev;
         }
