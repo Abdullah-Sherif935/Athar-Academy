@@ -166,7 +166,7 @@ export function useContentProtection({
     };
   }, [containerRef, enabled, logEventDeduped]);
 
-  // 2. Screenshot key & OS shortcut detection (never blocks player shortcuts)
+  // 2. Screenshot key & OS shortcut detection (capture phase so fullscreen never misses it)
   useEffect(() => {
     if (!enabled) return;
 
@@ -175,31 +175,85 @@ export function useContentProtection({
       triggerScreenshotShield();
     };
 
-    window.addEventListener('keydown', handleKey);
-    window.addEventListener('keyup', handleKey);
+    window.addEventListener('keydown', handleKey, { capture: true });
+    window.addEventListener('keyup', handleKey, { capture: true });
+    document.addEventListener('keydown', handleKey, { capture: true });
+    document.addEventListener('keyup', handleKey, { capture: true });
     return () => {
-      window.removeEventListener('keydown', handleKey);
-      window.removeEventListener('keyup', handleKey);
+      window.removeEventListener('keydown', handleKey, { capture: true });
+      window.removeEventListener('keyup', handleKey, { capture: true });
+      document.removeEventListener('keydown', handleKey, { capture: true });
+      document.removeEventListener('keyup', handleKey, { capture: true });
     };
   }, [enabled, triggerScreenshotShield]);
 
-  // 3. Tab hidden detection via document.visibilitychange ONLY (no window.blur)
+  // 3. Re-focus player wrapper on fullscreen enter/exit so keyboard focus never gets stuck in an iframe
   useEffect(() => {
     if (!enabled) return;
+    const handleFullscreenChange = () => {
+      const container = containerRef.current;
+      if (!container) return;
+      if (!container.hasAttribute('tabindex')) {
+        container.setAttribute('tabindex', '-1');
+      }
+      window.setTimeout(() => {
+        container.focus({ preventScroll: true });
+      }, 60);
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, [containerRef, enabled]);
+
+  // 4. Tab hidden & OS Snipping-Tool focus-loss detection (guards against iframe false positives)
+  useEffect(() => {
+    if (!enabled) return;
+    let blurTimer: number | null = null;
+
+    const triggerFocusLossShield = () => {
+      clearShieldTimer();
+      onPauseRef.current();
+      setShieldReason('tab_hidden');
+      setShieldVisible(true);
+      logEventDeduped('tab_hidden');
+    };
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden' && isPlayingRef.current) {
-        clearShieldTimer();
-        onPauseRef.current();
-        setShieldReason('tab_hidden');
-        setShieldVisible(true);
-        logEventDeduped('tab_hidden');
+      if (document.visibilityState === 'hidden' && (isPlayingRef.current || document.fullscreenElement)) {
+        triggerFocusLossShield();
+      }
+    };
+
+    const handleWindowBlur = () => {
+      if (blurTimer !== null) window.clearTimeout(blurTimer);
+      blurTimer = window.setTimeout(() => {
+        blurTimer = null;
+        // Ignore clicks into embedded cross-origin iframes or focus staying within our window
+        if (document.activeElement?.tagName === 'IFRAME') return;
+        if (document.hasFocus()) return;
+        if (isPlayingRef.current || document.fullscreenElement) {
+          triggerFocusLossShield();
+        }
+      }, 120);
+    };
+
+    const handleWindowFocus = () => {
+      if (blurTimer !== null) {
+        window.clearTimeout(blurTimer);
+        blurTimer = null;
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('focus', handleWindowFocus);
     return () => {
+      if (blurTimer !== null) window.clearTimeout(blurTimer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('focus', handleWindowFocus);
     };
   }, [clearShieldTimer, enabled, logEventDeduped]);
 
