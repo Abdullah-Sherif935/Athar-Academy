@@ -65,6 +65,7 @@ function readInitialActive(): boolean {
 
 export interface InstructorDemoContextValue {
   refreshInstructorData: () => Promise<void>;
+  isHydratingInstructor: boolean;
   isDemoActive: boolean;
   enterDemoMode: () => void;
   exitDemoMode: () => void;
@@ -238,6 +239,10 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refreshInstructorData();
   }, [refreshInstructorData]);
+
+  const isHydratingInstructor = Boolean(
+    user && (realAssignedSlugs === null || platform.isHydratingLiveData),
+  );
 
   const platformInstructor = platform.instructors.find((i) => i.slug === DEMO_INSTRUCTOR_SLUG);
   const isInstructorDisabled = user
@@ -735,6 +740,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
   const value = useMemo<InstructorDemoContextValue>(
     () => ({
       refreshInstructorData,
+      isHydratingInstructor,
       isDemoActive,
       enterDemoMode,
       exitDemoMode,
@@ -791,6 +797,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
     }),
     [
       refreshInstructorData,
+      isHydratingInstructor,
       isDemoActive,
       enterDemoMode,
       exitDemoMode,
