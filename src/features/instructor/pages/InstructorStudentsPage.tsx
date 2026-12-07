@@ -21,6 +21,7 @@ export function InstructorStudentsPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const idQ = q.replace(/^id\s*:\s*/i, '').trim();
     return students.filter((stu) => {
       if (
         courseFilter !== 'all' &&
@@ -35,11 +36,14 @@ export function InstructorStudentsPage() {
         return false;
       }
       if (!q) return true;
+      const shortId = stu.id.slice(0, 8).toLowerCase();
       return (
         stu.fullName[locale].toLowerCase().includes(q) ||
         stu.email.toLowerCase().includes(q) ||
         stu.fullName.en.toLowerCase().includes(q) ||
-        stu.fullName.ar.toLowerCase().includes(q)
+        stu.fullName.ar.toLowerCase().includes(q) ||
+        stu.id.toLowerCase().includes(idQ) ||
+        shortId.includes(idQ)
       );
     });
   }, [courseFilter, locale, progressFilter, query, students]);
@@ -59,7 +63,11 @@ export function InstructorStudentsPage() {
         <SearchBar
           value={query}
           onChange={setQuery}
-          placeholder={t('instructor.students.searchPlaceholder')}
+          placeholder={
+            locale === 'ar'
+              ? 'ابحث بالاسم أو البريد أو كود الطالب (ID)...'
+              : 'Search by name, email, or student ID...'
+          }
         />
         <div className="ui-field">
           <label htmlFor="stu-course-filter" className="ui-field__label">
@@ -111,8 +119,31 @@ export function InstructorStudentsPage() {
                     <Link to={`/instructor/students/${stu.id}`} className="text-body card-title-link" style={{ fontWeight: 700 }}>
                       {stu.fullName[locale]}
                     </Link>
-                    <div className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                    <div
+                      className="text-caption"
+                      style={{
+                        color: 'var(--text-secondary)',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
                       <bdi className="ltr-inline">{stu.email}</bdi>
+                      <span
+                        className="ltr-inline"
+                        style={{
+                          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                          fontSize: '0.72rem',
+                          padding: '1px 6px',
+                          borderRadius: 4,
+                          background: 'var(--surface-subtle)',
+                          border: '1px solid var(--border)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        ID: {stu.id.slice(0, 8).toUpperCase()}
+                      </span>
                     </div>
                   </div>
                 </div>

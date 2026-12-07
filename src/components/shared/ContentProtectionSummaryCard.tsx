@@ -207,8 +207,31 @@ export function ContentProtectionSummaryCard({
                       <div className="text-small" style={{ fontWeight: 600 }}>
                         {studentName}
                       </div>
-                      <div className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                      <div
+                        className="text-caption"
+                        style={{
+                          color: 'var(--text-secondary)',
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          gap: 6,
+                        }}
+                      >
                         <bdi className="ltr-inline">{row.studentEmail}</bdi>
+                        <span
+                          className="ltr-inline"
+                          style={{
+                            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                            fontSize: '0.72rem',
+                            padding: '1px 6px',
+                            borderRadius: 4,
+                            background: 'var(--surface-subtle)',
+                            border: '1px solid var(--border)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          ID: {row.studentId.slice(0, 8).toUpperCase()}
+                        </span>
                       </div>
                     </td>
                     <td style={{ padding: '10px 12px' }}>

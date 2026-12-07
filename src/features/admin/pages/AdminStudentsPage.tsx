@@ -17,15 +17,19 @@ export function AdminStudentsPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const idQ = q.replace(/^id\s*:\s*/i, '').trim();
     return students.filter((s) => {
       if (statusFilter !== 'all' && s.status !== statusFilter) return false;
       if (enrollmentFilter === 'with' && s.enrolledCourseSlugs.length === 0) return false;
       if (enrollmentFilter === 'without' && s.enrolledCourseSlugs.length > 0) return false;
       if (!q) return true;
+      const shortId = s.id.slice(0, 8).toLowerCase();
       return (
         s.fullName.ar.toLowerCase().includes(q) ||
         s.fullName.en.toLowerCase().includes(q) ||
-        s.email.toLowerCase().includes(q)
+        s.email.toLowerCase().includes(q) ||
+        s.id.toLowerCase().includes(idQ) ||
+        shortId.includes(idQ)
       );
     });
   }, [enrollmentFilter, query, statusFilter, students]);
@@ -45,8 +49,16 @@ export function AdminStudentsPage() {
         <div className="admin-filter-bar">
           <div style={{ flex: '1 1 240px' }}>
             <Input
-              aria-label={t('admin.common.searchPlaceholder')}
-              placeholder={t('admin.common.searchPlaceholder')}
+              aria-label={
+                locale === 'ar'
+                  ? 'ابحث بالاسم أو البريد الإلكتروني أو كود الطالب (ID)...'
+                  : 'Search by name, email, or student ID...'
+              }
+              placeholder={
+                locale === 'ar'
+                  ? 'ابحث بالاسم أو البريد الإلكتروني أو كود الطالب (ID)...'
+                  : 'Search by name, email, or student ID...'
+              }
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -113,8 +125,31 @@ export function AdminStudentsPage() {
                         >
                           {student.fullName[locale]}
                         </Link>
-                        <div className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                        <div
+                          className="text-caption"
+                          style={{
+                            color: 'var(--text-secondary)',
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
                           <bdi className="ltr-inline">{student.email}</bdi>
+                          <span
+                            className="ltr-inline"
+                            style={{
+                              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                              fontSize: '0.72rem',
+                              padding: '1px 6px',
+                              borderRadius: 4,
+                              background: 'var(--surface-subtle)',
+                              border: '1px solid var(--border)',
+                              color: 'var(--text-primary)',
+                            }}
+                          >
+                            ID: {student.id.slice(0, 8).toUpperCase()}
+                          </span>
                         </div>
                       </div>
                     </div>
