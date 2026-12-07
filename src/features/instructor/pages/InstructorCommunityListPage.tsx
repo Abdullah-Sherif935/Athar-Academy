@@ -207,7 +207,7 @@ export function InstructorCommunityListPage() {
               disabled={creating}
               onClick={() => setCreateTargetSlug(null)}
             >
-              {t('common.cancel')}
+              {isAr ? 'إلغاء' : 'Cancel'}
             </Button>
             <Button type="submit" variant="primary" size="sm" disabled={creating || !titleAr.trim()}>
               <Sparkles size={14} aria-hidden="true" />{' '}
