@@ -363,6 +363,38 @@ function mapCatalogSnapshot(raw: {
     courseSlugById[c.id] = c.slug;
     const pay = payByCourseId.get(c.id);
     const assigned = instructorsByCourseId.get(c.id);
+    const courseModules = modsByCourseId.get(c.id) ?? [];
+    const allLessons = courseModules.flatMap((m) => m.lessons);
+    const publishedLessons = allLessons.filter(
+      (l) => l.status === 'published' && !l.isHiddenByAdmin,
+    );
+    const durationSourceLessons = publishedLessons.length > 0 ? publishedLessons : allLessons;
+    const totalDurationSeconds = durationSourceLessons.reduce(
+      (sum, l) =>
+        sum +
+        (typeof l.durationSeconds === 'number' && l.durationSeconds > 0
+          ? l.durationSeconds
+          : Math.max(0, l.durationMinutes) * 60),
+      0,
+    );
+    const autoHours =
+      totalDurationSeconds > 0
+        ? Math.max(0.5, Math.round((totalDurationSeconds / 3600) * 10) / 10)
+        : 0;
+    const cleanAutoHours =
+      autoHours > 0
+        ? Number.isInteger(autoHours)
+          ? String(autoHours)
+          : autoHours.toFixed(1).replace(/\.0$/, '')
+        : '';
+    const computedDuration =
+      autoHours > 0
+        ? {
+            ar: `${cleanAutoHours} ساعة تدريبية`,
+            en: `${cleanAutoHours} Training Hour${autoHours === 1 ? '' : 's'}`,
+          }
+        : { ar: c.duration_ar ?? '', en: c.duration_en ?? '' };
+
     return {
       slug: c.slug,
       code: c.code,
@@ -393,7 +425,7 @@ function mapCatalogSnapshot(raw: {
         enrollmentOpen: pay?.enrollment_open ?? true,
       },
       level: (c.level as CourseLevel) ?? 'beginner',
-      duration: { ar: c.duration_ar ?? '', en: c.duration_en ?? '' },
+      duration: computedDuration,
       language: (c.language as PlatformCourse['language']) ?? 'bilingual',
       thumbnailUrl: c.thumbnail_url ?? undefined,
       accent: (c.accent as PlatformCourse['accent']) ?? 'blue',
@@ -416,7 +448,7 @@ function mapCatalogSnapshot(raw: {
       objectives: Array.isArray(c.objectives) ? c.objectives : [],
       requirements: Array.isArray(c.requirements) ? c.requirements : [],
       targetAudience: Array.isArray(c.target_audience) ? c.target_audience : [],
-      modules: modsByCourseId.get(c.id) ?? [],
+      modules: courseModules,
       resources: [],
     };
   });
