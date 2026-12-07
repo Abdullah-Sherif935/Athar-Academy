@@ -29,7 +29,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-+mFVsB9vfnRN7sMjEkp5AZ8MGh0IinT7OlBBfa71sHQ=' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://jyhiasoyvheismhrtbap.supabase.co wss://jyhiasoyvheismhrtbap.supabase.co https://accounts.google.com https://oauth2.googleapis.com; frame-src 'self' https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' 'sha256-+mFVsB9vfnRN7sMjEkp5AZ8MGh0IinT7OlBBfa71sHQ=' https://accounts.google.com https://apis.google.com https://www.youtube.com https://s.ytimg.com https://player.vimeo.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://jyhiasoyvheismhrtbap.supabase.co wss://jyhiasoyvheismhrtbap.supabase.co https://accounts.google.com https://oauth2.googleapis.com https://www.youtube.com https://noembed.com https://vimeo.com https://player.vimeo.com; frame-src 'self' https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
         }
       ]
     }
