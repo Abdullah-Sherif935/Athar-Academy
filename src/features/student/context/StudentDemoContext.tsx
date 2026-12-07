@@ -39,6 +39,11 @@ import {
   calculateWeightedCourseProgress,
   type WeightedCourseProgress,
 } from '../../../utils/videoDuration';
+import {
+  lessonRequiresVideoWatch,
+  REQUIRED_VIDEO_WATCH_PERCENT,
+  type LessonWatchProgress,
+} from '../../../utils/watchTracker';
 
 const DEMO_ACTIVE_KEY = 'athar-student-demo-active';
 
@@ -67,13 +72,23 @@ export interface StudentDemoContextValue {
     courseSlug: string,
     studentMessage?: string,
   ) => { ok: boolean; reason?: 'enrolled' | 'pending' | 'closed' };
-  toggleLessonComplete: (courseSlug: string, lessonId: string) => void;
+  toggleLessonComplete: (
+    courseSlug: string,
+    lessonId: string,
+  ) => { ok: boolean; reason?: 'watch_threshold'; watchPercent?: number };
   isLessonUnlocked: (courseSlug: string, lessonId: string) => boolean;
   getCourseProgress: (courseSlug: string) => WeightedCourseProgress;
   lessonNotes: Record<string, string>;
   saveLessonNote: (courseSlug: string, lessonId: string, note: string) => void;
   playbackPositions: Record<string, number>;
   savePlaybackPosition: (courseSlug: string, lessonId: string, seconds: number) => void;
+  watchProgressByLesson: Record<string, LessonWatchProgress>;
+  saveWatchProgress: (
+    courseSlug: string,
+    lessonId: string,
+    progress: LessonWatchProgress,
+    playbackSeconds?: number,
+  ) => void;
   posts: CommunityPostItem[];
   addPost: (courseSlug: string, content: string) => void;
   addReply: (postId: string, content: string) => void;
@@ -99,6 +114,9 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<DemoStudentProfile>(INITIAL_STUDENT_PROFILE);
   const [lessonNotes, setLessonNotes] = useState<Record<string, string>>({});
   const [playbackPositions, setPlaybackPositions] = useState<Record<string, number>>({});
+  const [watchProgressByLesson, setWatchProgressByLesson] = useState<
+    Record<string, LessonWatchProgress>
+  >({});
   const [posts, setPosts] = useState<CommunityPostItem[]>(
     import.meta.env.DEV ? INITIAL_COMMUNITY_POSTS : [],
   );
@@ -134,6 +152,11 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     setPlaybackPositions(platform.hydratedPlaybackPositions);
   }, [platform.hydratedPlaybackPositions, user]);
+
+  useEffect(() => {
+    if (!user) return;
+    setWatchProgressByLesson(platform.hydratedWatchProgress);
+  }, [platform.hydratedWatchProgress, user]);
 
   const getFlatPublishedLessonIds = useCallback(
     (courseSlug: string): string[] => {
@@ -232,12 +255,30 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
   );
 
   const toggleLessonComplete = useCallback(
-    (courseSlug: string, lessonId: string) => {
+    (
+      courseSlug: string,
+      lessonId: string,
+    ): { ok: boolean; reason?: 'watch_threshold'; watchPercent?: number } => {
       const lessonIds = getFlatPublishedLessonIds(courseSlug);
+      const rec = platform.studentEnrolledCourses.find((e) => e.courseSlug === courseSlug);
+      const alreadyDone = Boolean(rec?.completedLessonIds.includes(lessonId));
+      const willBeCompleted = !alreadyDone;
+
+      const key = `${courseSlug}:${lessonId}`;
+      const watchInfo = watchProgressByLesson[key];
+      const currentWatchPct = watchInfo?.watchPercent ?? 0;
+
+      if (willBeCompleted) {
+        const course = platform.courses.find((c) => c.slug === courseSlug);
+        const lessonObj = course?.modules.flatMap((m) => m.lessons).find((l) => l.id === lessonId);
+        if (lessonObj && lessonRequiresVideoWatch(lessonObj) && currentWatchPct < REQUIRED_VIDEO_WATCH_PERCENT) {
+          return { ok: false, reason: 'watch_threshold', watchPercent: currentWatchPct };
+        }
+      }
+
       platform.setStudentEnrolledCourses((prev) =>
         prev.map((record) => {
           if (record.courseSlug !== courseSlug) return record;
-          const alreadyDone = record.completedLessonIds.includes(lessonId);
           const nextCompleted = alreadyDone
             ? record.completedLessonIds.filter((id) => id !== lessonId)
             : [...record.completedLessonIds, lessonId];
@@ -271,16 +312,30 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       );
       const courseDbId = platform.getCourseDbId(courseSlug);
       if (user && courseDbId && isUuid(lessonId)) {
-        const rec = platform.studentEnrolledCourses.find((e) => e.courseSlug === courseSlug);
-        const willBeCompleted = !rec?.completedLessonIds.includes(lessonId);
         void rpcUpsertLessonProgress({
           courseId: courseDbId,
           lessonId,
           isCompleted: willBeCompleted,
+          watchedSeconds: watchInfo?.watchedSeconds,
+          watchedRanges: watchInfo?.watchedRanges,
+        }).then(({ error }) => {
+          if (error) {
+            // Roll back optimistic toggle if server rejected completion (e.g. <90% watched)
+            platform.setStudentEnrolledCourses((prev) =>
+              prev.map((record) => {
+                if (record.courseSlug !== courseSlug) return record;
+                const reverted = alreadyDone
+                  ? Array.from(new Set([...record.completedLessonIds, lessonId]))
+                  : record.completedLessonIds.filter((id) => id !== lessonId);
+                return { ...record, completedLessonIds: reverted };
+              }),
+            );
+          }
         });
       }
+      return { ok: true, watchPercent: currentWatchPct };
     },
-    [getFlatPublishedLessonIds, platform, user],
+    [getFlatPublishedLessonIds, platform, user, watchProgressByLesson],
   );
 
   const saveLessonNote = useCallback(
@@ -293,6 +348,48 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
           lessonId,
           notes: note,
         });
+      }
+    },
+    [platform, user],
+  );
+
+  const saveWatchProgress = useCallback(
+    (
+      courseSlug: string,
+      lessonId: string,
+      progress: LessonWatchProgress,
+      playbackSeconds?: number,
+    ) => {
+      const key = `${courseSlug}:${lessonId}`;
+      setWatchProgressByLesson((prev) => {
+        const existing = prev[key];
+        if (
+          existing &&
+          existing.watchedSeconds >= progress.watchedSeconds &&
+          existing.watchPercent >= progress.watchPercent
+        ) {
+          return prev;
+        }
+        return { ...prev, [key]: progress };
+      });
+      if (typeof playbackSeconds === 'number' && Number.isFinite(playbackSeconds)) {
+        setPlaybackPositions((prev) => ({ ...prev, [key]: Math.max(0, Math.round(playbackSeconds)) }));
+      }
+      const courseDbId = platform.getCourseDbId(courseSlug);
+      if (user && courseDbId && isUuid(lessonId)) {
+        void (async () => {
+          const { supabase } = await import('../../../lib/supabase');
+          const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
+          if (!data?.session) return;
+          await rpcUpsertLessonProgress({
+            courseId: courseDbId,
+            lessonId,
+            playbackSeconds:
+              typeof playbackSeconds === 'number' ? Math.max(0, Math.round(playbackSeconds)) : undefined,
+            watchedSeconds: progress.watchedSeconds,
+            watchedRanges: progress.watchedRanges,
+          });
+        })();
       }
     },
     [platform, user],
@@ -488,6 +585,8 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       saveLessonNote,
       playbackPositions,
       savePlaybackPosition,
+      watchProgressByLesson,
+      saveWatchProgress,
       posts,
       addPost,
       addReply,
@@ -526,6 +625,8 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       saveLessonNote,
       playbackPositions,
       savePlaybackPosition,
+      watchProgressByLesson,
+      saveWatchProgress,
       posts,
       addPost,
       addReply,

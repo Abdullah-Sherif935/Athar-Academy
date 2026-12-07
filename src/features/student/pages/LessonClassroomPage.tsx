@@ -1,12 +1,12 @@
 import {
   ArrowLeft,
   ArrowRight,
-  BookmarkCheck,
   CheckCircle2,
-  Clock,
   Download,
+  Eye,
   FileText,
   FolderSearch,
+  Lock,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -14,6 +14,12 @@ import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { Alert, Badge, Button, Card, EmptyState, Textarea } from '../../../components/ui';
 import { getSignedResourceUrl } from '../../../services/lmsService';
+import { formatDurationClock, getLessonDurationSeconds } from '../../../utils/videoDuration';
+import {
+  lessonRequiresVideoWatch,
+  REQUIRED_VIDEO_WATCH_PERCENT,
+  type LessonWatchProgress,
+} from '../../../utils/watchTracker';
 import { AtharVideoPlayer } from '../components/AtharVideoPlayer';
 import { CurriculumSidebar } from '../components/CurriculumSidebar';
 import { StudentPageHeader } from '../components/StudentPageHeader';
@@ -32,6 +38,8 @@ export function LessonClassroomPage() {
     saveLessonNote,
     playbackPositions,
     savePlaybackPosition,
+    watchProgressByLesson,
+    saveWatchProgress,
   } = useStudentDemo();
 
   const course = courses.find((c) => c.slug === courseId);
@@ -40,20 +48,21 @@ export function LessonClassroomPage() {
   const [draftNote, setDraftNote] = useState(lessonNotes[noteKey] ?? '');
   const [noteSaved, setNoteSaved] = useState(false);
   const [resourceAlert, setResourceAlert] = useState(false);
+  const [watchGateAlert, setWatchGateAlert] = useState<string | null>(null);
   const savedSeconds = playbackPositions[noteKey] ?? 0;
-  const [positionInput, setPositionInput] = useState<string>(String(savedSeconds));
-  const [positionSaved, setPositionSaved] = useState(false);
+  const savedWatch = watchProgressByLesson[noteKey];
+  const [liveWatch, setLiveWatch] = useState<LessonWatchProgress | null>(savedWatch ?? null);
 
   useEffect(() => {
     setDraftNote(lessonNotes[noteKey] ?? '');
     setNoteSaved(false);
     setResourceAlert(false);
+    setWatchGateAlert(null);
   }, [noteKey, lessonNotes]);
 
   useEffect(() => {
-    setPositionInput(String(playbackPositions[noteKey] ?? 0));
-    setPositionSaved(false);
-  }, [noteKey, playbackPositions]);
+    setLiveWatch(watchProgressByLesson[noteKey] ?? null);
+  }, [noteKey, watchProgressByLesson]);
 
   if (!course || !record) {
     if (isHydratingLiveData) {
@@ -99,6 +108,17 @@ export function LessonClassroomPage() {
   const isCompleted = record.completedLessonIds.includes(currentLesson.id);
   const unlocked = isLessonUnlocked(course.slug, currentLesson.id);
   const nextUnlocked = nextId ? isLessonUnlocked(course.slug, nextId) : false;
+  const lessonDurationSeconds = getLessonDurationSeconds(currentLesson);
+  const requiresVideoWatch = lessonRequiresVideoWatch(currentLesson);
+  const effectiveWatchedSeconds = Math.max(
+    savedWatch?.watchedSeconds ?? 0,
+    liveWatch?.watchedSeconds ?? 0,
+  );
+  const currentWatchPercent = isCompleted
+    ? 100
+    : Math.max(savedWatch?.watchPercent ?? 0, liveWatch?.watchPercent ?? 0);
+  const canMarkComplete =
+    isCompleted || !requiresVideoWatch || currentWatchPercent >= REQUIRED_VIDEO_WATCH_PERCENT;
 
   const PrevArrow = dir === 'rtl' ? ArrowRight : ArrowLeft;
   const NextArrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
@@ -142,19 +162,28 @@ export function LessonClassroomPage() {
               lessonTitle={currentLesson.title[locale]}
               courseCode={course.code}
               initialSeconds={savedSeconds}
+              expectedDurationSeconds={lessonDurationSeconds}
+              initialWatchProgress={savedWatch}
               hasNextLesson={Boolean(nextId && nextUnlocked)}
               onNextLesson={() => {
                 if (nextId && nextUnlocked) {
                   navigate(`/student/courses/${course.slug}/lessons/${nextId}`);
                 }
               }}
-              onPlaybackTimeChange={(sec) => {
-                setPositionInput(String(sec));
-              }}
               onSavePosition={(sec) => {
                 savePlaybackPosition(course.slug, currentLesson.id, sec);
-                setPositionInput(String(sec));
-                setPositionSaved(true);
+              }}
+              onWatchProgressChange={(progress) => {
+                setLiveWatch((prev) =>
+                  prev && prev.watchedSeconds >= progress.watchedSeconds ? prev : progress,
+                );
+                if (progress.watchPercent >= REQUIRED_VIDEO_WATCH_PERCENT) {
+                  setWatchGateAlert(null);
+                }
+              }}
+              onWatchProgressSave={(progress, sec) => {
+                setLiveWatch(progress);
+                saveWatchProgress(course.slug, currentLesson.id, progress, sec);
               }}
             />
           )}
@@ -163,13 +192,47 @@ export function LessonClassroomPage() {
           <Card>
             <div className="classroom-action-row">
               <Button
-                variant={isCompleted ? 'secondary' : 'primary'}
+                variant={isCompleted ? 'secondary' : canMarkComplete ? 'primary' : 'secondary'}
                 size="md"
-                disabled={!unlocked}
-                onClick={() => toggleLessonComplete(course.slug, currentLesson.id)}
+                disabled={!unlocked || !canMarkComplete}
+                title={
+                  !canMarkComplete
+                    ? locale === 'ar'
+                      ? `يجب مشاهدة ${REQUIRED_VIDEO_WATCH_PERCENT}% على الأقل من الفيديو لإتمام الدرس (تمت مشاهدة ${currentWatchPercent}%)`
+                      : `Watch at least ${REQUIRED_VIDEO_WATCH_PERCENT}% of the video to complete this lesson (${currentWatchPercent}% watched)`
+                    : undefined
+                }
+                onClick={() => {
+                  const res = toggleLessonComplete(course.slug, currentLesson.id);
+                  if (!res.ok && res.reason === 'watch_threshold') {
+                    setWatchGateAlert(
+                      locale === 'ar'
+                        ? `يجب مشاهدة ${REQUIRED_VIDEO_WATCH_PERCENT}% على الأقل من فيديو الدرس قبل إتمامه (تمت مشاهدة ${res.watchPercent ?? 0}% فقط).`
+                        : `You must watch at least ${REQUIRED_VIDEO_WATCH_PERCENT}% of this lesson video before marking it complete (${res.watchPercent ?? 0}% watched).`,
+                    );
+                  } else {
+                    setWatchGateAlert(null);
+                  }
+                }}
               >
-                <CheckCircle2 size={16} aria-hidden="true" />{' '}
-                {isCompleted ? t('student.classroom.completedBtn') : t('student.classroom.markComplete')}
+                {isCompleted ? (
+                  <>
+                    <CheckCircle2 size={16} aria-hidden="true" />{' '}
+                    {t('student.classroom.completedBtn')}
+                  </>
+                ) : !canMarkComplete ? (
+                  <>
+                    <Lock size={15} aria-hidden="true" />{' '}
+                    {locale === 'ar'
+                      ? `شاهد ${REQUIRED_VIDEO_WATCH_PERCENT}% أولًا (${currentWatchPercent}%)`
+                      : `Watch ${REQUIRED_VIDEO_WATCH_PERCENT}% First (${currentWatchPercent}%)`}
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 size={16} aria-hidden="true" />{' '}
+                    {t('student.classroom.markComplete')}
+                  </>
+                )}
               </Button>
 
               <div className="classroom-nav-btns">
@@ -192,59 +255,114 @@ export function LessonClassroomPage() {
               </div>
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                marginBlockStart: 12,
-                paddingBlockStart: 12,
-                borderTop: '1px solid var(--border-subtle)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <Clock size={15} style={{ color: 'var(--brand-teal)' }} aria-hidden="true" />
-                <span className="text-caption" style={{ fontWeight: 600 }}>
-                  {locale === 'ar' ? 'موضع المشاهدة المحفوظ (بالثواني):' : 'Saved playback position (sec):'}
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  step={15}
-                  value={positionInput}
-                  disabled={!unlocked}
-                  onChange={(e) => {
-                    setPositionInput(e.target.value);
-                    setPositionSaved(false);
-                  }}
-                  aria-label={locale === 'ar' ? 'موضع المشاهدة بالثواني' : 'Playback position in seconds'}
-                  className="ui-input"
-                  style={{ width: 92, padding: '4px 8px', height: 32 }}
-                />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!unlocked}
-                  onClick={() => {
-                    const sec = Number(positionInput) || 0;
-                    savePlaybackPosition(course.slug, currentLesson.id, sec);
-                    setPositionSaved(true);
+            {watchGateAlert ? (
+              <div style={{ marginBlockStart: 12 }}>
+                <Alert variant="warning" title={watchGateAlert} />
+              </div>
+            ) : null}
+
+            {requiresVideoWatch ? (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  marginBlockStart: 12,
+                  paddingBlockStart: 12,
+                  borderTop: '1px solid var(--border-subtle)',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
                   }}
                 >
-                  <BookmarkCheck size={14} aria-hidden="true" />{' '}
-                  {locale === 'ar' ? 'حفظ الموضع' : 'Save Position'}
-                </Button>
-                {positionSaved || savedSeconds > 0 ? (
-                  <Badge variant="teal">
-                    {Math.floor((Number(positionInput) || savedSeconds) / 60)}:
-                    {String((Number(positionInput) || savedSeconds) % 60).padStart(2, '0')}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <Eye
+                      size={15}
+                      style={{
+                        color:
+                          currentWatchPercent >= REQUIRED_VIDEO_WATCH_PERCENT
+                            ? 'var(--brand-teal)'
+                            : 'var(--brand-blue)',
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span className="text-caption" style={{ fontWeight: 700 }}>
+                      {locale === 'ar'
+                        ? `نسبة المشاهدة الفعلية للفيديو: ${currentWatchPercent}% (المطلوب ${REQUIRED_VIDEO_WATCH_PERCENT}% لإتمام الدرس)`
+                        : `Verified video watched: ${currentWatchPercent}% (${REQUIRED_VIDEO_WATCH_PERCENT}% required to complete)`}
+                    </span>
+                  </div>
+                  <Badge
+                    variant={currentWatchPercent >= REQUIRED_VIDEO_WATCH_PERCENT ? 'success' : 'brand'}
+                  >
+                    <span className="ltr-inline">
+                      {formatDurationClock(effectiveWatchedSeconds)} /{' '}
+                      {formatDurationClock(lessonDurationSeconds)}
+                    </span>
                   </Badge>
-                ) : null}
+                </div>
+
+                {/* Progress Bar with 90% Milestone Marker */}
+                <div
+                  role="progressbar"
+                  aria-label={
+                    locale === 'ar' ? 'نسبة مشاهدة فيديو الدرس الفعلية' : 'Verified lesson video watch progress'
+                  }
+                  aria-valuenow={currentWatchPercent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  style={{
+                    position: 'relative',
+                    height: 8,
+                    borderRadius: 999,
+                    background: 'var(--surface-subtle)',
+                    border: '1px solid var(--border)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${Math.min(100, currentWatchPercent)}%`,
+                      height: '100%',
+                      borderRadius: 999,
+                      background:
+                        currentWatchPercent >= REQUIRED_VIDEO_WATCH_PERCENT
+                          ? 'var(--brand-teal)'
+                          : 'var(--brand-blue)',
+                      transition: 'width 250ms ease',
+                    }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      insetInlineStart: `${REQUIRED_VIDEO_WATCH_PERCENT}%`,
+                      width: 2,
+                      background: 'var(--brand-orange)',
+                      opacity: 0.85,
+                    }}
+                  />
+                </div>
+
+                <p className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                  {currentWatchPercent >= REQUIRED_VIDEO_WATCH_PERCENT
+                    ? locale === 'ar'
+                      ? '✓ تم التحقق من مشاهدة 90% فأكثر من الفيديو — يمكنك إتمام الدرس والانتقال للتالي.'
+                      : '✓ 90%+ watch requirement verified — you can mark this lesson complete.'
+                    : locale === 'ar'
+                      ? `يُحتسب وقت التشغيل الفعلي فقط (التقديم السريع لا يُحتسب) · المتبقي لفتح الإتمام: ${Math.max(0, REQUIRED_VIDEO_WATCH_PERCENT - currentWatchPercent)}%.`
+                      : `Only genuine watched playback counts (skipping ahead is ignored) · ${Math.max(0, REQUIRED_VIDEO_WATCH_PERCENT - currentWatchPercent)}% remaining to unlock completion.`}
+                </p>
               </div>
-              <p className="text-caption">{t('student.classroom.demoProgressNote')}</p>
-            </div>
+            ) : null}
           </Card>
 
           {/* Resources */}

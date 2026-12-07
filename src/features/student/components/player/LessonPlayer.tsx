@@ -11,6 +11,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../../app/providers/I18nProvider';
 import { Badge } from '../../../../components/ui';
 import { getSignedResourceUrl } from '../../../../services/lmsService';
+import {
+  calculateWatchPercent,
+  mergeWatchRanges,
+  REQUIRED_VIDEO_WATCH_PERCENT,
+  sumWatchRanges,
+  type LessonWatchProgress,
+  type WatchRange,
+} from '../../../../utils/watchTracker';
 import { extractYouTubeId } from './extractYouTubeId';
 import { formatPlayerTime, PlayerControls } from './PlayerControls';
 import type { PlayerPlaybackState, VideoPlayerAdapter, VideoProvider } from './types';
@@ -39,10 +47,14 @@ export interface LessonPlayerProps {
   lessonTitle: string;
   courseCode?: string;
   initialSeconds?: number;
+  expectedDurationSeconds?: number;
+  initialWatchProgress?: LessonWatchProgress;
   hasNextLesson?: boolean;
   onNextLesson?: () => void;
   onSavePosition?: (seconds: number) => void;
   onPlaybackTimeChange?: (seconds: number) => void;
+  onWatchProgressChange?: (progress: LessonWatchProgress) => void;
+  onWatchProgressSave?: (progress: LessonWatchProgress, playbackSeconds: number) => void;
 }
 
 export function LessonPlayer({
@@ -52,10 +64,14 @@ export function LessonPlayer({
   lessonTitle,
   courseCode,
   initialSeconds = 0,
+  expectedDurationSeconds,
+  initialWatchProgress,
   hasNextLesson = false,
   onNextLesson,
   onSavePosition,
   onPlaybackTimeChange,
+  onWatchProgressChange,
+  onWatchProgressSave,
 }: LessonPlayerProps) {
   const { t, locale, dir } = useI18n();
   const isAr = locale === 'ar';
@@ -77,11 +93,29 @@ export function LessonPlayer({
   const clickTimerRef = useRef<number | null>(null);
   const onSaveRef = useRef(onSavePosition);
   const onTimeChangeRef = useRef(onPlaybackTimeChange);
+  const onWatchChangeRef = useRef(onWatchProgressChange);
+  const onWatchSaveRef = useRef(onWatchProgressSave);
+
+  const watchedRangesRef = useRef<WatchRange[]>(initialWatchProgress?.watchedRanges ?? []);
+  const watchedSecondsRef = useRef<number>(initialWatchProgress?.watchedSeconds ?? 0);
+  const lastSavedWatchedRef = useRef<number>(initialWatchProgress?.watchedSeconds ?? 0);
+  const lastPlayHeadRef = useRef<number | null>(null);
+  const lastWallMsRef = useRef<number | null>(null);
+  const playbackRateRef = useRef<number>(1);
+  const expectedDurRef = useRef<number>(expectedDurationSeconds ?? 0);
+  const skipNoticeTimerRef = useRef<number | null>(null);
+  const [skipNotice, setSkipNotice] = useState(false);
 
   useEffect(() => {
     onSaveRef.current = onSavePosition;
     onTimeChangeRef.current = onPlaybackTimeChange;
-  }, [onPlaybackTimeChange, onSavePosition]);
+    onWatchChangeRef.current = onWatchProgressChange;
+    onWatchSaveRef.current = onWatchProgressSave;
+  }, [onPlaybackTimeChange, onSavePosition, onWatchProgressChange, onWatchProgressSave]);
+
+  useEffect(() => {
+    expectedDurRef.current = expectedDurationSeconds ?? 0;
+  }, [expectedDurationSeconds]);
 
   // Resolved poster URL (supports direct https URL or private Supabase Storage path)
   const [resolvedPosterUrl, setResolvedPosterUrl] = useState<string | null>(null);
@@ -142,7 +176,28 @@ export function LessonPlayer({
     setDuration(0);
     setCurrentTime(nextSec);
     setLastSavedLabel(nextSec > 0 ? formatPlayerTime(nextSec) : null);
+    watchedRangesRef.current = initialWatchProgress?.watchedRanges ?? [];
+    watchedSecondsRef.current = initialWatchProgress?.watchedSeconds ?? 0;
+    lastSavedWatchedRef.current = initialWatchProgress?.watchedSeconds ?? 0;
+    lastPlayHeadRef.current = null;
+    lastWallMsRef.current = null;
+    setSkipNotice(false);
   }, [provider, videoRef]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Merge late-hydrated Supabase watch progress without overwriting newly watched seconds
+  useEffect(() => {
+    if (!initialWatchProgress) return;
+    const cap = expectedDurRef.current > 0 ? expectedDurRef.current : undefined;
+    const merged = mergeWatchRanges(watchedRangesRef.current, initialWatchProgress.watchedRanges, cap);
+    const mergedSec = Math.max(
+      watchedSecondsRef.current,
+      initialWatchProgress.watchedSeconds,
+      sumWatchRanges(merged, cap),
+    );
+    watchedRangesRef.current = merged;
+    watchedSecondsRef.current = mergedSec;
+    lastSavedWatchedRef.current = Math.max(lastSavedWatchedRef.current, initialWatchProgress.watchedSeconds);
+  }, [initialWatchProgress]);
 
   // Late hydration of initialSeconds (e.g. Supabase progress resolves after mount)
   useEffect(() => {
@@ -192,6 +247,35 @@ export function LessonPlayer({
     return clearIdleTimer;
   }, [clearIdleTimer, playbackState, scheduleControlsHide]);
 
+  const triggerSkipNotice = useCallback(() => {
+    setSkipNotice(true);
+    if (skipNoticeTimerRef.current !== null) {
+      window.clearTimeout(skipNoticeTimerRef.current);
+    }
+    skipNoticeTimerRef.current = window.setTimeout(() => {
+      setSkipNotice(false);
+      skipNoticeTimerRef.current = null;
+    }, 3500);
+  }, []);
+
+  const flushWatchProgress = useCallback((force = false, explicitSec?: number) => {
+    const watchedSec = watchedSecondsRef.current;
+    if (!force && watchedSec <= lastSavedWatchedRef.current) return;
+    const durCap = expectedDurRef.current > 0 ? expectedDurRef.current : Math.max(1, Math.round(duration));
+    const pct = calculateWatchPercent(watchedSec, durCap);
+    lastSavedWatchedRef.current = watchedSec;
+    const playbackSec =
+      explicitSec !== undefined ? Math.max(0, Math.floor(explicitSec)) : currentSecRef.current;
+    onWatchSaveRef.current?.(
+      {
+        watchedSeconds: watchedSec,
+        watchedRanges: watchedRangesRef.current,
+        watchPercent: pct,
+      },
+      playbackSec,
+    );
+  }, [duration]);
+
   const flushPosition = useCallback((minDelta: number, explicitSec?: number) => {
     const adapter = adapterRef.current;
     let sec = explicitSec;
@@ -200,11 +284,17 @@ export function LessonPlayer({
     }
     if (sec === undefined || !Number.isFinite(sec) || sec < 0) return;
     const rounded = Math.floor(sec);
+    if (watchedSecondsRef.current > lastSavedWatchedRef.current) {
+      flushWatchProgress(true, rounded);
+      lastSavedSecRef.current = rounded;
+      setLastSavedLabel(formatPlayerTime(rounded));
+      return;
+    }
     if (Math.abs(rounded - lastSavedSecRef.current) < minDelta) return;
     lastSavedSecRef.current = rounded;
     setLastSavedLabel(formatPlayerTime(rounded));
     onSaveRef.current?.(rounded);
-  }, []);
+  }, [flushWatchProgress]);
 
   // Sync fullscreen state with our wrapper element
   useEffect(() => {
@@ -305,7 +395,10 @@ export function LessonPlayer({
         });
 
         const unsubRate = adapter.on('rateChange', ({ rate }) => {
-          if (!cancelled) setPlaybackRate(rate);
+          if (!cancelled) {
+            playbackRateRef.current = rate;
+            setPlaybackRate(rate);
+          }
         });
 
         const unsubError = adapter.on('error', ({ message }) => {
@@ -348,14 +441,22 @@ export function LessonPlayer({
     };
   }, [clearRevealTimer, ensureLoaded, flushPosition, hasActivated, hasPlayableSource, isAr, locale, provider, reloadNonce, youtubeId]);
 
-  // Progress bar polling (250ms) ONLY while playing; cleared on pause/unmount
+  // Progress bar & anti-skip real watch interval tracking (250ms) ONLY while playing
   useEffect(() => {
-    if (!isReady || !isPlaying) return;
+    if (!isReady || !isPlaying) {
+      lastPlayHeadRef.current = null;
+      lastWallMsRef.current = null;
+      return;
+    }
     const id = window.setInterval(() => {
       const adapter = adapterRef.current;
       if (!adapter) return;
       const now = adapter.getCurrentTime();
       const dur = adapter.getDuration();
+      const nowMs = Date.now();
+      if (Number.isFinite(dur) && dur > 0) {
+        setDuration(dur);
+      }
       if (Number.isFinite(now) && now >= 0) {
         const floored = Math.floor(now);
         if (floored !== currentSecRef.current) {
@@ -363,13 +464,64 @@ export function LessonPlayer({
           setCurrentTime(floored);
           onTimeChangeRef.current?.(floored);
         }
-      }
-      if (Number.isFinite(dur) && dur > 0) {
-        setDuration(dur);
+
+        const effectiveTotal = Math.max(
+          expectedDurRef.current,
+          Number.isFinite(dur) && dur > 0 ? Math.round(dur) : 0,
+        );
+
+        if (lastPlayHeadRef.current !== null && lastWallMsRef.current !== null && effectiveTotal > 0) {
+          const wallDt = Math.max(0.1, (nowMs - lastWallMsRef.current) / 1000);
+          const delta = now - lastPlayHeadRef.current;
+          const maxAllowedDelta = Math.max(2.5, wallDt * Math.max(1, playbackRateRef.current) + 1.75);
+
+          if (delta > 0 && delta <= maxAllowedDelta) {
+            const nextRanges = mergeWatchRanges(
+              watchedRangesRef.current,
+              [[lastPlayHeadRef.current, now]],
+              effectiveTotal,
+            );
+            const nextWatched = Math.max(
+              watchedSecondsRef.current,
+              sumWatchRanges(nextRanges, effectiveTotal),
+            );
+            if (nextWatched > watchedSecondsRef.current) {
+              const prevPct = calculateWatchPercent(watchedSecondsRef.current, effectiveTotal);
+              const nextPct = calculateWatchPercent(nextWatched, effectiveTotal);
+              watchedRangesRef.current = nextRanges;
+              watchedSecondsRef.current = nextWatched;
+              const progressPayload: LessonWatchProgress = {
+                watchedSeconds: nextWatched,
+                watchedRanges: nextRanges,
+                watchPercent: nextPct,
+              };
+              onWatchChangeRef.current?.(progressPayload);
+
+              // Persist immediately upon crossing 90% threshold or every 5 new unique watched seconds
+              const crossedUnlock =
+                prevPct < REQUIRED_VIDEO_WATCH_PERCENT && nextPct >= REQUIRED_VIDEO_WATCH_PERCENT;
+              if (crossedUnlock || nextWatched - lastSavedWatchedRef.current >= 5) {
+                lastSavedWatchedRef.current = nextWatched;
+                lastSavedSecRef.current = floored;
+                setLastSavedLabel(formatPlayerTime(floored));
+                onWatchSaveRef.current?.(progressPayload, floored);
+              }
+            }
+          } else if (delta > maxAllowedDelta + 3) {
+            triggerSkipNotice();
+          }
+        }
+
+        lastPlayHeadRef.current = now;
+        lastWallMsRef.current = nowMs;
       }
     }, PROGRESS_POLL_MS);
-    return () => window.clearInterval(id);
-  }, [isPlaying, isReady]);
+    return () => {
+      window.clearInterval(id);
+      lastPlayHeadRef.current = null;
+      lastWallMsRef.current = null;
+    };
+  }, [isPlaying, isReady, triggerSkipNotice]);
 
   // Throttled Supabase resume save every 10s while playing
   useEffect(() => {
@@ -445,6 +597,12 @@ export function LessonPlayer({
       const adapter = adapterRef.current;
       if (!adapter || !isReady) return;
       const clamped = Math.max(0, duration > 0 ? Math.min(duration, nextSeconds) : nextSeconds);
+      if (clamped > currentSecRef.current + 3) {
+        triggerSkipNotice();
+      }
+      // Reset tracking cursor immediately so seeking never bridges skipped gaps
+      lastPlayHeadRef.current = null;
+      lastWallMsRef.current = null;
       adapter.seek(clamped);
       const rounded = Math.floor(clamped);
       currentSecRef.current = rounded;
@@ -453,7 +611,7 @@ export function LessonPlayer({
       flushPosition(MIN_DELTA_EVENT_SAVE_SEC, rounded);
       scheduleControlsHide();
     },
-    [duration, flushPosition, isReady, scheduleControlsHide],
+    [duration, flushPosition, isReady, scheduleControlsHide, triggerSkipNotice],
   );
 
   const handleSeekDelta = useCallback(
@@ -807,6 +965,25 @@ export function LessonPlayer({
         onToggleFullscreen={() => void handleToggleFullscreen()}
         onInteract={scheduleControlsHide}
       />
+
+      {skipNotice ? (
+        <div
+          role="status"
+          className="text-caption"
+          style={{
+            padding: '8px 14px',
+            background: 'rgba(249, 115, 22, 0.14)',
+            color: 'var(--brand-orange)',
+            borderTop: '1px solid rgba(249, 115, 22, 0.25)',
+            fontWeight: 600,
+            textAlign: 'center',
+          }}
+        >
+          {isAr
+            ? `تنبيه: التقديم السريع لا يُحتسب ضمن نسبة المشاهدة المطلوبة (${REQUIRED_VIDEO_WATCH_PERCENT}%) لإتمام الدرس.`
+            : `Note: Skipping ahead does not count toward the required ${REQUIRED_VIDEO_WATCH_PERCENT}% watch verification.`}
+        </div>
+      ) : null}
     </div>
   );
 }

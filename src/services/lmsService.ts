@@ -770,6 +770,8 @@ export async function rpcUpsertLessonProgress(input: {
   isCompleted?: boolean;
   playbackSeconds?: number;
   notes?: string;
+  watchedSeconds?: number;
+  watchedRanges?: Array<[number, number]>;
 }) {
   if (!supabase || !isUuid(input.courseId) || !isUuid(input.lessonId)) {
     return { data: null, error: null };
@@ -780,6 +782,8 @@ export async function rpcUpsertLessonProgress(input: {
     p_is_completed: input.isCompleted ?? null,
     p_playback_seconds: input.playbackSeconds ?? null,
     p_notes: input.notes ?? null,
+    p_watched_seconds: input.watchedSeconds ?? null,
+    p_watched_ranges: input.watchedRanges ?? null,
   });
 }
 

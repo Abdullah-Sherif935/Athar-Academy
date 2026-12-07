@@ -15,12 +15,17 @@ import type {
   StudentNotification,
 } from '../data/mock/student';
 import type { BilingualText } from '../data/mock/types';
+import {
+  parseWatchRangesFromDb,
+  type LessonWatchProgress,
+} from '../utils/watchTracker';
 
 export interface OperationalSnapshot {
   enrollmentRequests: EnrollmentRequestRecord[];
   studentEnrolledCourses: EnrolledCourseRecord[];
   lessonNotes: Record<string, string>;
   playbackPositions: Record<string, number>;
+  lessonWatchProgress: Record<string, LessonWatchProgress>;
   studentNotifications: StudentNotification[];
   enrollmentAuditLog: EnrollmentAuditEvent[];
   enrollmentDisputes: EnrollmentDispute[];
@@ -54,6 +59,7 @@ export async function fetchOperationalSnapshot(
     studentEnrolledCourses: [],
     lessonNotes: {},
     playbackPositions: {},
+    lessonWatchProgress: {},
     studentNotifications: [],
     enrollmentAuditLog: [],
     enrollmentDisputes: [],
@@ -191,20 +197,32 @@ export async function fetchOperationalSnapshot(
   const lastLessonByCourseId = new Map<string, { lessonId: string; updatedAt: string }>();
   const lessonNotes: Record<string, string> = {};
   const playbackPositions: Record<string, number> = {};
+  const lessonWatchProgress: Record<string, LessonWatchProgress> = {};
 
   (progRes.data ?? []).forEach((p) => {
     const courseSlug = courseSlugById[p.course_id];
     if (!courseSlug) return;
+    const key = `${courseSlug}:${p.lesson_id}`;
     if (p.is_completed) {
       const arr = completedByCourseId.get(p.course_id) ?? [];
       if (!arr.includes(p.lesson_id)) arr.push(p.lesson_id);
       completedByCourseId.set(p.course_id, arr);
     }
     if (typeof p.notes === 'string' && p.notes.length > 0) {
-      lessonNotes[`${courseSlug}:${p.lesson_id}`] = p.notes;
+      lessonNotes[key] = p.notes;
     }
     if (typeof p.playback_position_seconds === 'number' && p.playback_position_seconds > 0) {
-      playbackPositions[`${courseSlug}:${p.lesson_id}`] = p.playback_position_seconds;
+      playbackPositions[key] = p.playback_position_seconds;
+    }
+    const ranges = parseWatchRangesFromDb(p.watched_ranges);
+    const watchedSec = typeof p.watched_seconds === 'number' && p.watched_seconds > 0 ? p.watched_seconds : 0;
+    const watchPct = typeof p.watch_percent === 'number' && p.watch_percent > 0 ? p.watch_percent : p.is_completed ? 100 : 0;
+    if (watchedSec > 0 || ranges.length > 0 || watchPct > 0) {
+      lessonWatchProgress[key] = {
+        watchedSeconds: watchedSec,
+        watchedRanges: ranges,
+        watchPercent: watchPct,
+      };
     }
     const prevLast = lastLessonByCourseId.get(p.course_id);
     const ts = p.updated_at ?? p.completed_at ?? '';
@@ -281,6 +299,7 @@ export async function fetchOperationalSnapshot(
     studentEnrolledCourses,
     lessonNotes,
     playbackPositions,
+    lessonWatchProgress,
     studentNotifications,
     enrollmentAuditLog,
     enrollmentDisputes,

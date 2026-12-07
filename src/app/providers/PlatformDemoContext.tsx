@@ -1,13 +1,5 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, createContext, type ReactNode } from 'react';
+import type { LessonWatchProgress } from '../../utils/watchTracker';
 import {
   dbCreateCourse,
   dbCreateDiscipline,
@@ -118,6 +110,7 @@ export interface PlatformDemoContextValue {
   operationalError: string | null;
   hydratedLessonNotes: Record<string, string>;
   hydratedPlaybackPositions: Record<string, number>;
+  hydratedWatchProgress: Record<string, LessonWatchProgress>;
   isAdminDemoActive: boolean;
   enterAdminDemo: () => void;
   exitAdminDemo: () => void;
@@ -333,6 +326,9 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
   const [hydratedPlaybackPositions, setHydratedPlaybackPositions] = useState<Record<string, number>>(
     {},
   );
+  const [hydratedWatchProgress, setHydratedWatchProgress] = useState<
+    Record<string, LessonWatchProgress>
+  >({});
   const [disciplines, setDisciplines] = useState<PlatformDiscipline[]>(
     import.meta.env.DEV ? INITIAL_PLATFORM_DISCIPLINES : [],
   );
@@ -378,6 +374,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
     setStudentEnrolledCourses(snap.studentEnrolledCourses);
     setHydratedLessonNotes(snap.lessonNotes);
     setHydratedPlaybackPositions(snap.playbackPositions);
+    setHydratedWatchProgress(snap.lessonWatchProgress);
     setStudentNotifications(snap.studentNotifications);
     setEnrollmentAuditLog(snap.enrollmentAuditLog);
     setEnrollmentDisputes(snap.enrollmentDisputes);
@@ -441,6 +438,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
           setStudentEnrolledCourses([]);
           setHydratedLessonNotes({});
           setHydratedPlaybackPositions({});
+          setHydratedWatchProgress({});
           setStudentNotifications([]);
           setEnrollmentAuditLog([]);
           setEnrollmentDisputes([]);
@@ -2772,6 +2770,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
       operationalError,
       hydratedLessonNotes,
       hydratedPlaybackPositions,
+      hydratedWatchProgress,
       isAdminDemoActive,
       enterAdminDemo,
       exitAdminDemo,
@@ -2860,6 +2859,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
       operationalError,
       hydratedLessonNotes,
       hydratedPlaybackPositions,
+      hydratedWatchProgress,
       isAdminDemoActive,
       enterAdminDemo,
       exitAdminDemo,
