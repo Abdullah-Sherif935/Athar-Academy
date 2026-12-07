@@ -496,6 +496,14 @@
   text-align: start;
 }
 
+.ui-modal--lg {
+  max-width: 740px;
+}
+
+.ui-modal--xl {
+  max-width: 920px;
+}
+
 .ui-modal__header {
   display: flex;
   align-items: flex-start;

@@ -354,6 +354,7 @@ export function CertificatesPage() {
         isOpen={Boolean(previewCert)}
         onClose={() => setPreviewCert(null)}
         title={isAr ? 'معاينة الشهادة الرسمية' : 'Official Certificate Preview'}
+        size="xl"
         footer={
           previewCert ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', width: '100%' }}>

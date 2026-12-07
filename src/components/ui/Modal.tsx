@@ -7,6 +7,7 @@ export interface ModalProps {
   onClose: () => void;
   title: string;
   description?: string;
+  size?: 'md' | 'lg' | 'xl';
   children: ReactNode;
   footer?: ReactNode;
 }
@@ -16,6 +17,7 @@ export function Modal({
   onClose,
   title,
   description,
+  size = 'md',
   children,
   footer,
 }: ModalProps) {
@@ -52,7 +54,7 @@ export function Modal({
       }}
     >
       <div
-        className="ui-modal"
+        className={`ui-modal${size !== 'md' ? ` ui-modal--${size}` : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

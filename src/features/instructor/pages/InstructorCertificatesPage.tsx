@@ -285,6 +285,7 @@ export function InstructorCertificatesPage() {
         isOpen={Boolean(editingCert)}
         onClose={() => !saving && setEditingCert(null)}
         title={isAr ? 'مراجعة وتعديل واعتماد الشهادة' : 'Review, Customize & Approve Certificate'}
+        size="xl"
       >
         {liveDraftCertificate ? (
           <div className="details-stack" style={{ gap: 16 }}>
