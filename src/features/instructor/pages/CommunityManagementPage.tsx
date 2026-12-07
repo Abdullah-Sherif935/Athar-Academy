@@ -1,4 +1,4 @@
-import { FolderSearch, Megaphone, Pin } from 'lucide-react';
+import { FolderSearch, Megaphone, MessageSquare, Pin, PlusCircle } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
@@ -10,8 +10,11 @@ import { useInstructorDemo } from '../context/InstructorDemoContext';
 export function CommunityManagementPage() {
   const { courseId = '' } = useParams();
   const { t, locale } = useI18n();
+  const isAr = locale === 'ar';
   const {
     getAssignedCourse,
+    communities,
+    createCourseCommunity,
     posts,
     replyToPost,
     togglePinPost,
@@ -24,6 +27,10 @@ export function CommunityManagementPage() {
   const [annBody, setAnnBody] = useState('');
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [commTitleAr, setCommTitleAr] = useState('');
+  const [commDescAr, setCommDescAr] = useState('');
+  const [creatingComm, setCreatingComm] = useState(false);
+  const [commErr, setCommErr] = useState<string | null>(null);
 
   const course = getAssignedCourse(courseId);
 
@@ -42,6 +49,87 @@ export function CommunityManagementPage() {
     );
   }
 
+  const community = communities.find((c) => c.courseSlug === course.slug);
+
+  if (!community) {
+    const handleInlineCreate = async (event: FormEvent) => {
+      event.preventDefault();
+      setCreatingComm(true);
+      setCommErr(null);
+      const res = await createCourseCommunity(
+        course.slug,
+        commTitleAr.trim() || `مجتمع ${course.title.ar}`,
+        `${course.title.en} Community`,
+        commDescAr.trim() ||
+          (isAr
+            ? 'مساحة نقاش مخصصة لطلاب الدورة لطرح الأسئلة ومتابعة التحديثات.'
+            : 'Dedicated course community for enrolled student discussions.'),
+      );
+      setCreatingComm(false);
+      if (!res.ok) {
+        setCommErr(res.error || (isAr ? 'تعذر إنشاء المجتمع.' : 'Failed to create community.'));
+      }
+    };
+
+    return (
+      <div className="details-stack">
+        <StudentPageHeader
+          title={course.title[locale]}
+          subtitle={isAr ? 'إنشاء مجتمع الدورة' : 'Create Course Community'}
+          breadcrumbs={[
+            { label: t('instructor.nav.community'), to: '/instructor/community' },
+            { label: course.title[locale] },
+          ]}
+        />
+        <Card className="details-stack" style={{ gap: 14, maxWidth: 640 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="feature-card__icon" aria-hidden="true">
+              <MessageSquare size={20} />
+            </div>
+            <div>
+              <h2 className="text-h3">
+                {isAr ? 'لم يتم إنشاء مجتمع لهذه الدورة بعد' : 'No Community Created Yet'}
+              </h2>
+              <p className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                {isAr
+                  ? 'المحاضر فقط هو المخوّل بإنشاء مجتمع الدورة. أنشئه الآن ليظهر لطلابك.'
+                  : 'Only the course instructor can create this community. Create it now for your students.'}
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={(e) => void handleInlineCreate(e)} className="details-stack" style={{ gap: 12 }}>
+            <Input
+              label={isAr ? 'اسم المجتمع' : 'Community Name'}
+              placeholder={`مجتمع ${course.title.ar}`}
+              value={commTitleAr}
+              onChange={(e) => setCommTitleAr(e.target.value)}
+            />
+            <Textarea
+              label={isAr ? 'وصف المجتمع (اختياري)' : 'Description (optional)'}
+              rows={3}
+              value={commDescAr}
+              onChange={(e) => setCommDescAr(e.target.value)}
+            />
+            {commErr ? <Alert variant="error" title={commErr} /> : null}
+            <div>
+              <Button type="submit" variant="primary" size="md" disabled={creatingComm}>
+                <PlusCircle size={15} aria-hidden="true" />{' '}
+                {creatingComm
+                  ? isAr
+                    ? 'جارٍ الإنشاء...'
+                    : 'Creating...'
+                  : isAr
+                    ? 'إنشاء وتفعيل مجتمع الدورة'
+                    : 'Create & Activate Community'}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      </div>
+    );
+  }
+
   const coursePosts = posts
     .filter((p) => p.courseSlug === course.slug)
     .sort((a, b) => Number(b.isPinned) - Number(a.isPinned));
@@ -57,8 +145,8 @@ export function CommunityManagementPage() {
   return (
     <div className="details-stack">
       <StudentPageHeader
-        title={course.title[locale]}
-        subtitle={t('instructor.community.subtitle')}
+        title={community.title[locale]}
+        subtitle={community.description[locale] || course.title[locale]}
         breadcrumbs={[
           { label: t('instructor.nav.community'), to: '/instructor/community' },
           { label: course.title[locale] },

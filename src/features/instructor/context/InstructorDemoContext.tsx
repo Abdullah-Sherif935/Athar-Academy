@@ -10,11 +10,21 @@ import {
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import {
+  fetchMyAnnouncements,
+  fetchMyCommunityHub,
+  fetchMyMessagingHub,
+  instructorBroadcastCourseMessage,
+  instructorCreateCourseCommunity,
+  type CourseCommunityRecord,
+  type LiveMessagingContact,
+} from '../../../services/communicationService';
+import {
   fetchOwnInstructorPortalData,
   updateOwnInstructorProfileInDb,
 } from '../../../services/instructorOnboardingService';
 import {
   dbCreateAnnouncement,
+  dbCreateCommunityComment,
   dbCreateCommunityPost,
   dbDeleteCommunityPost,
   dbMarkConversationRead,
@@ -22,6 +32,7 @@ import {
   dbPublishAnnouncement,
   dbSendMessage,
   isUuid,
+  rpcCreateOrGetConversation,
 } from '../../../services/lmsService';
 import type {
   CourseLanguage,
@@ -159,6 +170,15 @@ export interface InstructorDemoContextValue {
   updateCoursePricing: (courseSlug: string, pricing: CoursePricingConfig) => void;
   students: AssignedStudentRecord[];
   getStudentById: (id: string) => AssignedStudentRecord | undefined;
+  communities: CourseCommunityRecord[];
+  createCourseCommunity: (
+    courseSlug: string,
+    titleAr: string,
+    titleEn?: string,
+    descriptionAr?: string,
+    descriptionEn?: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  refreshCommunicationHub: () => Promise<void>;
   posts: ModerationPostItem[];
   replyToPost: (postId: string, content: string) => void;
   togglePinPost: (postId: string) => void;
@@ -173,7 +193,18 @@ export interface InstructorDemoContextValue {
     status: PublishStatus,
   ) => void;
   publishAnnouncement: (id: string) => void;
+  broadcastCourseUpdate: (
+    courseSlug: string,
+    title: string,
+    body: string,
+    postToCommunity?: boolean,
+  ) => Promise<{ ok: boolean; recipientsCount: number; postedToCommunity: boolean; error?: string }>;
   conversations: InstructorConversationItem[];
+  messagingContacts: LiveMessagingContact[];
+  startConversationWithStudent: (
+    courseId: string,
+    studentUserId: string,
+  ) => Promise<{ conversationId: string | null; error?: string }>;
   sendMessage: (conversationId: string, content: string) => void;
   markConversationRead: (conversationId: string) => void;
   notificationPrefs: InstructorNotificationPreferences;
@@ -195,6 +226,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
   const [students] = useState<AssignedStudentRecord[]>(
     import.meta.env.DEV ? INITIAL_ASSIGNED_STUDENTS : [],
   );
+  const [communities, setCommunities] = useState<CourseCommunityRecord[]>([]);
   const [posts, setPosts] = useState<ModerationPostItem[]>(
     import.meta.env.DEV ? INITIAL_INSTRUCTOR_COMMUNITY_POSTS : [],
   );
@@ -204,12 +236,63 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
   const [conversations, setConversations] = useState<InstructorConversationItem[]>(
     import.meta.env.DEV ? INITIAL_INSTRUCTOR_CONVERSATIONS : [],
   );
+  const [messagingContacts, setMessagingContacts] = useState<LiveMessagingContact[]>([]);
   const [notificationPrefs, setNotificationPrefs] =
     useState<InstructorNotificationPreferences>(INITIAL_INSTRUCTOR_PREFS);
 
   const { refreshLiveCatalog } = platform;
 
-  // Hydrate real instructor profile and assigned courses from Supabase when signed in
+  const refreshCommunicationHub = useCallback(async () => {
+    if (!user) {
+      setCommunities([]);
+      setMessagingContacts([]);
+      return;
+    }
+    const [commRes, msgRes, annRes] = await Promise.all([
+      fetchMyCommunityHub(),
+      fetchMyMessagingHub(),
+      fetchMyAnnouncements(),
+    ]);
+    if (!commRes.error) {
+      setCommunities(commRes.communities);
+      setPosts(commRes.instructorPosts);
+    }
+    if (!msgRes.error) {
+      setMessagingContacts(msgRes.contacts.filter((c) => c.role === 'student'));
+      setConversations(
+        msgRes.conversations.map((c) => ({
+          id: c.id,
+          studentId: c.otherUserId,
+          courseSlug: c.courseSlug,
+          unreadCount: c.unreadCount,
+          participantName: c.otherName,
+          participantInitials: c.otherInitials,
+          courseTitle: c.courseTitle,
+          messages: c.messages.map((m) => ({
+            id: m.id,
+            sender: m.senderRole,
+            content: { ar: m.content, en: m.content },
+            timeLabel: m.timeLabel,
+          })),
+        })),
+      );
+    }
+    if (!annRes.error) {
+      setAnnouncements(
+        annRes.announcements.map((a) => ({
+          id: a.id,
+          courseSlug: a.courseSlug,
+          title: { ar: a.title, en: a.title },
+          body: { ar: a.body, en: a.body },
+          status: a.status,
+          recipientsCount: a.recipientsCount,
+          createdAt: a.createdAt,
+        })),
+      );
+    }
+  }, [user]);
+
+  // Hydrate real instructor profile, assigned courses, and communication hub from Supabase
   const refreshInstructorData = useCallback(async () => {
     if (!user) {
       setRealAssignedSlugs(null);
@@ -219,6 +302,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
     const [res] = await Promise.all([
       fetchOwnInstructorPortalData(user.id),
       refreshLiveCatalog(),
+      refreshCommunicationHub(),
     ]);
     setRealAssignedSlugs(res.assignedCourseSlugs);
     setRealCanConfirmPaymentSlugs(res.canConfirmPaymentCourseSlugs);
@@ -234,7 +318,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
         expertise: ip.expertise,
       }));
     }
-  }, [refreshLiveCatalog, user]);
+  }, [refreshCommunicationHub, refreshLiveCatalog, user]);
 
   useEffect(() => {
     void refreshInstructorData();
@@ -514,10 +598,38 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
     [platform.students, students],
   );
 
+  const createCourseCommunity = useCallback(
+    async (
+      courseSlug: string,
+      titleAr: string,
+      titleEn?: string,
+      descriptionAr?: string,
+      descriptionEn?: string,
+    ): Promise<{ ok: boolean; error?: string }> => {
+      const courseDbId = platform.getCourseDbId(courseSlug);
+      if (!courseDbId) {
+        return { ok: false, error: 'Course not found in database.' };
+      }
+      const res = await instructorCreateCourseCommunity({
+        courseId: courseDbId,
+        titleAr,
+        titleEn,
+        descriptionAr,
+        descriptionEn,
+      });
+      if (res.ok) {
+        await refreshCommunicationHub();
+      }
+      return res;
+    },
+    [platform, refreshCommunicationHub],
+  );
+
   const replyToPost = useCallback(
     (postId: string, content: string) => {
       const trimmed = content.trim();
       if (!trimmed) return;
+      const targetPost = posts.find((p) => p.id === postId);
       setPosts((prev) =>
         prev.map((post) =>
           post.id === postId
@@ -531,15 +643,24 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
                   authorRole: 'instructor',
                   initials: profile.initials,
                   content: { ar: trimmed, en: trimmed },
-                  timeLabel: { ar: 'الآن (تجريبي)', en: 'Just now (Demo)' },
+                  timeLabel: { ar: 'الآن', en: 'Just now' },
                 },
               ],
             }
             : post,
         ),
       );
+      const courseDbId = targetPost ? platform.getCourseDbId(targetPost.courseSlug) : undefined;
+      if (user && isUuid(postId) && courseDbId) {
+        void dbCreateCommunityComment({
+          postId,
+          courseId: courseDbId,
+          authorId: user.id,
+          content: trimmed,
+        }).then(() => refreshCommunicationHub());
+      }
     },
-    [profile],
+    [platform, posts, profile, refreshCommunicationHub, user],
   );
 
   const togglePinPost = useCallback(
@@ -610,7 +731,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
         initials: profile.initials,
         title: { ar: trimmedTitle, en: trimmedTitle },
         content: { ar: trimmedContent, en: trimmedContent },
-        timeLabel: { ar: 'الآن (تجريبي)', en: 'Just now (Demo)' },
+        timeLabel: { ar: 'الآن', en: 'Just now' },
         isPinned: true,
         isHidden: false,
         isAnnouncement: true,
@@ -628,10 +749,51 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
         }).then(({ data }) => {
           if (!data?.id) return;
           setPosts((prev) => prev.map((p) => (p.id === tempId ? { ...p, id: data.id } : p)));
+          void refreshCommunicationHub();
         });
       }
     },
-    [assignedCourses, platform, profile, user],
+    [assignedCourses, platform, profile, refreshCommunicationHub, user],
+  );
+
+  const broadcastCourseUpdate = useCallback(
+    async (
+      courseSlug: string,
+      title: string,
+      body: string,
+      postToCommunity = false,
+    ): Promise<{ ok: boolean; recipientsCount: number; postedToCommunity: boolean; error?: string }> => {
+      const courseDbId = platform.getCourseDbId(courseSlug);
+      if (!courseDbId) {
+        return { ok: false, recipientsCount: 0, postedToCommunity: false, error: 'Course not found.' };
+      }
+      const res = await instructorBroadcastCourseMessage({
+        courseId: courseDbId,
+        title: title.trim(),
+        body: body.trim(),
+        postToCommunity,
+      });
+      if (res.ok) {
+        await refreshCommunicationHub();
+      }
+      return res;
+    },
+    [platform, refreshCommunicationHub],
+  );
+
+  const startConversationWithStudent = useCallback(
+    async (
+      courseId: string,
+      studentUserId: string,
+    ): Promise<{ conversationId: string | null; error?: string }> => {
+      const { data, error } = await rpcCreateOrGetConversation(courseId, studentUserId);
+      if (error || !data) {
+        return { conversationId: null, error: error?.message ?? 'Failed to start conversation.' };
+      }
+      await refreshCommunicationHub();
+      return { conversationId: String(data) };
+    },
+    [refreshCommunicationHub],
   );
 
   const createAnnouncement = useCallback(
@@ -704,7 +866,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
                   id: `im-${Date.now()}`,
                   sender: 'instructor',
                   content: { ar: trimmed, en: trimmed },
-                  timeLabel: { ar: 'الآن (تجريبي)', en: 'Just now (Demo)' },
+                  timeLabel: { ar: 'الآن', en: 'Just now' },
                 },
               ],
             }
@@ -712,10 +874,10 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
         ),
       );
       if (user && isUuid(conversationId)) {
-        void dbSendMessage(conversationId, user.id, trimmed);
+        void dbSendMessage(conversationId, user.id, trimmed).then(() => refreshCommunicationHub());
       }
     },
-    [user],
+    [refreshCommunicationHub, user],
   );
 
   const markConversationRead = useCallback(
@@ -780,6 +942,9 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
       updateCoursePricing,
       students,
       getStudentById,
+      communities,
+      createCourseCommunity,
+      refreshCommunicationHub,
       posts,
       replyToPost,
       togglePinPost,
@@ -789,7 +954,10 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
       announcements,
       createAnnouncement,
       publishAnnouncement,
+      broadcastCourseUpdate,
       conversations,
+      messagingContacts,
+      startConversationWithStudent,
       sendMessage,
       markConversationRead,
       notificationPrefs,
@@ -837,6 +1005,9 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
       updateCoursePricing,
       students,
       getStudentById,
+      communities,
+      createCourseCommunity,
+      refreshCommunicationHub,
       posts,
       replyToPost,
       togglePinPost,
@@ -846,7 +1017,10 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
       announcements,
       createAnnouncement,
       publishAnnouncement,
+      broadcastCourseUpdate,
       conversations,
+      messagingContacts,
+      startConversationWithStudent,
       sendMessage,
       markConversationRead,
       notificationPrefs,

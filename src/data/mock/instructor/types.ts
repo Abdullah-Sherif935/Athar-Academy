@@ -107,6 +107,7 @@ export interface ModerationPostItem {
   isPinned: boolean;
   isHidden: boolean;
   isAnnouncement: boolean;
+  likes?: number;
   replies: ModerationReplyItem[];
 }
 
@@ -116,6 +117,7 @@ export interface InstructorAnnouncementRecord {
   title: BilingualText;
   body: BilingualText;
   status: PublishStatus;
+  recipientsCount?: number;
   createdAt: BilingualText;
 }
 
@@ -132,6 +134,9 @@ export interface InstructorConversationItem {
   courseSlug: string;
   unreadCount: number;
   messages: InstructorMessageItem[];
+  participantName?: BilingualText;
+  participantInitials?: string;
+  courseTitle?: BilingualText;
 }
 
 export interface InstructorNotificationPreferences {

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
-import { getCourseBySlug, getInstructorBySlug } from '../../../data/mock';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import type { ConversationItem } from '../../../data/mock/student';
 
 export function ConversationListItem({
@@ -11,8 +11,15 @@ export function ConversationListItem({
   isActive?: boolean;
 }) {
   const { locale } = useI18n();
-  const instructor = getInstructorBySlug(conversation.instructorSlug);
-  const course = getCourseBySlug(conversation.courseSlug);
+  const { courses, instructors } = usePlatformDemo();
+  const instructor = instructors.find((i) => i.slug === conversation.instructorSlug);
+  const course = courses.find((c) => c.slug === conversation.courseSlug);
+  const displayName =
+    conversation.participantName?.[locale] ??
+    instructor?.name[locale] ??
+    (locale === 'ar' ? 'المحاضر' : 'Instructor');
+  const displayInitials = conversation.participantInitials ?? instructor?.initials ?? 'IN';
+  const displayCourseTitle = conversation.courseTitle?.[locale] ?? course?.title[locale];
   const lastMsg = conversation.messages[conversation.messages.length - 1];
 
   return (
@@ -31,20 +38,20 @@ export function ConversationListItem({
           style={{ width: 42, height: 42, fontSize: '0.875rem' }}
           aria-hidden="true"
         >
-          {instructor?.initials ?? 'IN'}
+          {displayInitials}
         </div>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <span className="text-small" style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-              {instructor?.name[locale]}
+              {displayName}
             </span>
             {conversation.unreadCount > 0 ? (
               <span className="student-nav-link__badge">{conversation.unreadCount}</span>
             ) : null}
           </div>
-          {course ? (
+          {displayCourseTitle ? (
             <div className="text-caption" style={{ color: 'var(--brand-blue)' }}>
-              {course.title[locale]}
+              {displayCourseTitle}
             </div>
           ) : null}
           {lastMsg ? (

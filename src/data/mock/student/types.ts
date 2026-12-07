@@ -78,6 +78,10 @@ export interface ConversationItem {
   courseSlug: string;
   unreadCount: number;
   messages: DirectMessageItem[];
+  otherUserId?: string;
+  participantName?: BilingualText;
+  participantInitials?: string;
+  courseTitle?: BilingualText;
 }
 
 export interface StudentCertificate {

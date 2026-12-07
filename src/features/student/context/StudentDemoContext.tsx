@@ -10,12 +10,19 @@ import {
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import {
+  fetchMyCommunityHub,
+  fetchMyMessagingHub,
+  type CourseCommunityRecord,
+  type LiveMessagingContact,
+} from '../../../services/communicationService';
+import {
   dbCreateCommunityComment,
   dbCreateCommunityPost,
   dbMarkConversationRead,
   dbSendMessage,
   dbUpsertNotificationPreferences,
   isUuid,
+  rpcCreateOrGetConversation,
   rpcUpsertLessonProgress,
 } from '../../../services/lmsService';
 import type { DisputeCategory, EnrollmentDispute } from '../../../data/mock/admin';
@@ -89,11 +96,18 @@ export interface StudentDemoContextValue {
     progress: LessonWatchProgress,
     playbackSeconds?: number,
   ) => void;
+  communities: CourseCommunityRecord[];
+  refreshCommunicationHub: () => Promise<void>;
   posts: CommunityPostItem[];
   addPost: (courseSlug: string, content: string) => void;
   addReply: (postId: string, content: string) => void;
   toggleLikePost: (postId: string) => void;
   conversations: ConversationItem[];
+  messagingContacts: LiveMessagingContact[];
+  startConversationWithInstructor: (
+    courseId: string,
+    instructorUserId: string,
+  ) => Promise<{ conversationId: string | null; error?: string }>;
   sendMessage: (conversationId: string, text: string) => void;
   markConversationRead: (conversationId: string) => void;
   notifications: StudentNotification[];
@@ -117,12 +131,14 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
   const [watchProgressByLesson, setWatchProgressByLesson] = useState<
     Record<string, LessonWatchProgress>
   >({});
+  const [communities, setCommunities] = useState<CourseCommunityRecord[]>([]);
   const [posts, setPosts] = useState<CommunityPostItem[]>(
     import.meta.env.DEV ? INITIAL_COMMUNITY_POSTS : [],
   );
   const [conversations, setConversations] = useState<ConversationItem[]>(
     import.meta.env.DEV ? INITIAL_CONVERSATIONS : [],
   );
+  const [messagingContacts, setMessagingContacts] = useState<LiveMessagingContact[]>([]);
   const [certificates, setCertificates] = useState<StudentCertificate[]>(
     import.meta.env.DEV ? INITIAL_CERTIFICATES : [],
   );
@@ -229,8 +245,8 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       const course = platform.courses.find((c) => c.slug === courseSlug);
       const publishedLessons = course
         ? course.modules.flatMap((mod) =>
-            mod.lessons.filter((l) => l.status === 'published' && !l.isHiddenByAdmin),
-          )
+          mod.lessons.filter((l) => l.status === 'published' && !l.isHiddenByAdmin),
+        )
         : [];
       const record = platform.studentEnrolledCourses.find((item) => item.courseSlug === courseSlug);
       return calculateWeightedCourseProgress(publishedLessons, record?.completedLessonIds ?? []);
@@ -416,11 +432,68 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
     [platform, user],
   );
 
+  const refreshCommunicationHub = useCallback(async () => {
+    if (!user) {
+      setCommunities([]);
+      setMessagingContacts([]);
+      return;
+    }
+    const [commRes, msgRes] = await Promise.all([
+      fetchMyCommunityHub(),
+      fetchMyMessagingHub(),
+    ]);
+    if (!commRes.error) {
+      setCommunities(commRes.communities.filter((c) => c.isActive));
+      setPosts(commRes.studentPosts);
+    }
+    if (!msgRes.error) {
+      setMessagingContacts(msgRes.contacts.filter((c) => c.role === 'instructor'));
+      setConversations(
+        msgRes.conversations.map((c) => ({
+          id: c.id,
+          instructorSlug: c.otherInstructorSlug ?? '',
+          courseSlug: c.courseSlug,
+          unreadCount: c.unreadCount,
+          otherUserId: c.otherUserId,
+          participantName: c.otherName,
+          participantInitials: c.otherInitials,
+          courseTitle: c.courseTitle,
+          messages: c.messages.map((m) => ({
+            id: m.id,
+            sender: m.senderRole,
+            content: { ar: m.content, en: m.content },
+            timeLabel: m.timeLabel,
+          })),
+        })),
+      );
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    void refreshCommunicationHub();
+  }, [refreshCommunicationHub, user, platform.studentEnrolledCourses.length]);
+
+  const startConversationWithInstructor = useCallback(
+    async (
+      courseId: string,
+      instructorUserId: string,
+    ): Promise<{ conversationId: string | null; error?: string }> => {
+      const { data, error } = await rpcCreateOrGetConversation(courseId, instructorUserId);
+      if (error || !data) {
+        return { conversationId: null, error: error?.message ?? 'Failed to start conversation.' };
+      }
+      await refreshCommunicationHub();
+      return { conversationId: String(data) };
+    },
+    [refreshCommunicationHub],
+  );
+
   const addPost = useCallback(
     (courseSlug: string, content: string) => {
       const trimmed = content.trim();
       if (!trimmed) return;
-      const tempId = `post-demo-${Date.now()}`;
+      const tempId = `post-${Date.now()}`;
       const newPost: CommunityPostItem = {
         id: tempId,
         courseSlug,
@@ -428,7 +501,7 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
         authorRole: 'student',
         initials: profile.initials,
         content: { ar: trimmed, en: trimmed },
-        timeLabel: { ar: 'الآن (تجريبي)', en: 'Just now (Demo)' },
+        timeLabel: { ar: 'الآن', en: 'Just now' },
         likes: 0,
         likedByMe: false,
         replies: [],
@@ -440,13 +513,19 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
           courseId: courseDbId,
           authorId: user.id,
           content: trimmed,
-        }).then(({ data }) => {
-          if (!data?.id) return;
-          setPosts((prev) => prev.map((p) => (p.id === tempId ? { ...p, id: data.id } : p)));
+        }).then(({ data, error }) => {
+          if (error) {
+            setPosts((prev) => prev.filter((p) => p.id !== tempId));
+            return;
+          }
+          if (data?.id) {
+            setPosts((prev) => prev.map((p) => (p.id === tempId ? { ...p, id: data.id } : p)));
+          }
+          void refreshCommunicationHub();
         });
       }
     },
-    [platform, profile, user],
+    [platform, profile, refreshCommunicationHub, user],
   );
 
   const addReply = useCallback(
@@ -462,12 +541,12 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
               replies: [
                 ...post.replies,
                 {
-                  id: `reply-demo-${Date.now()}`,
+                  id: `reply-${Date.now()}`,
                   authorName: profile.fullName,
                   authorRole: 'student',
                   initials: profile.initials,
                   content: { ar: trimmed, en: trimmed },
-                  timeLabel: { ar: 'الآن (تجريبي)', en: 'Just now (Demo)' },
+                  timeLabel: { ar: 'الآن', en: 'Just now' },
                 },
               ],
             }
@@ -481,10 +560,10 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
           courseId: courseDbId,
           authorId: user.id,
           content: trimmed,
-        });
+        }).then(() => refreshCommunicationHub());
       }
     },
-    [platform, posts, profile, user],
+    [platform, posts, profile, refreshCommunicationHub, user],
   );
 
   const toggleLikePost = useCallback((postId: string) => {
@@ -514,10 +593,10 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
               messages: [
                 ...conv.messages,
                 {
-                  id: `msg-demo-${Date.now()}`,
+                  id: `msg-${Date.now()}`,
                   sender: 'student',
                   content: { ar: trimmed, en: trimmed },
-                  timeLabel: { ar: 'الآن (تجريبي)', en: 'Just now (Demo)' },
+                  timeLabel: { ar: 'الآن', en: 'Just now' },
                 },
               ],
             }
@@ -525,10 +604,10 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
         ),
       );
       if (user && isUuid(conversationId)) {
-        void dbSendMessage(conversationId, user.id, trimmed);
+        void dbSendMessage(conversationId, user.id, trimmed).then(() => refreshCommunicationHub());
       }
     },
-    [user],
+    [refreshCommunicationHub, user],
   );
 
   const markConversationRead = useCallback(
@@ -587,11 +666,15 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       savePlaybackPosition,
       watchProgressByLesson,
       saveWatchProgress,
+      communities,
+      refreshCommunicationHub,
       posts,
       addPost,
       addReply,
       toggleLikePost,
       conversations,
+      messagingContacts,
+      startConversationWithInstructor,
       sendMessage,
       markConversationRead,
       notifications: platform.studentNotifications,
@@ -627,11 +710,15 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       savePlaybackPosition,
       watchProgressByLesson,
       saveWatchProgress,
+      communities,
+      refreshCommunicationHub,
       posts,
       addPost,
       addReply,
       toggleLikePost,
       conversations,
+      messagingContacts,
+      startConversationWithInstructor,
       sendMessage,
       markConversationRead,
       certificates,
