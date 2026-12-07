@@ -25,6 +25,7 @@ import { CoursePreviewPage } from '../../features/instructor/pages/CoursePreview
 import { CourseProposalPage } from '../../features/instructor/pages/CourseProposalPage';
 import { EditCoursePage } from '../../features/instructor/pages/EditCoursePage';
 import { InstructorAnalyticsPage } from '../../features/instructor/pages/InstructorAnalyticsPage';
+import { InstructorCertificatesPage } from '../../features/instructor/pages/InstructorCertificatesPage';
 import { InstructorCommunityListPage } from '../../features/instructor/pages/InstructorCommunityListPage';
 import { InstructorConversationPage } from '../../features/instructor/pages/InstructorConversationPage';
 import { InstructorCourseManagementPage } from '../../features/instructor/pages/InstructorCourseManagementPage';
@@ -121,6 +122,7 @@ export function AppRouter() {
           <Route path="courses/:courseId/lessons/:lessonId" element={<LessonBuilderPage />} />
           <Route path="enrollments" element={<InstructorEnrollmentsPage />} />
           <Route path="enrollments/:enrollmentId" element={<InstructorEnrollmentDetailsPage />} />
+          <Route path="certificates" element={<InstructorCertificatesPage />} />
           <Route path="students" element={<InstructorStudentsPage />} />
           <Route path="students/:studentId" element={<StudentDetailsPage />} />
           <Route path="analytics" element={<InstructorAnalyticsPage />} />

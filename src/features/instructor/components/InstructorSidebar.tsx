@@ -1,4 +1,5 @@
 import {
+  Award,
   BarChart3,
   BookOpen,
   ClipboardCheck,
@@ -30,10 +31,14 @@ export function InstructorSidebar({
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { conversations, assignedEnrollmentRequests, exitDemoMode } = useInstructorDemo();
+  const { conversations, assignedEnrollmentRequests, courseCertificates, exitDemoMode } =
+    useInstructorDemo();
   const unreadMsgs = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
   const pendingEnrollments = assignedEnrollmentRequests.filter(
     (r) => r.status === 'pending' || r.status === 'awaiting_payment',
+  ).length;
+  const pendingCertificates = courseCertificates.filter(
+    (c) => c.status === 'pending_approval',
   ).length;
 
   const items = [
@@ -45,6 +50,13 @@ export function InstructorSidebar({
       Icon: ClipboardCheck,
       end: false,
       badge: pendingEnrollments,
+    },
+    {
+      to: '/instructor/certificates',
+      label: locale === 'ar' ? 'الشهادات' : 'Certificates',
+      Icon: Award,
+      end: false,
+      badge: pendingCertificates,
     },
     { to: '/instructor/students', label: t('instructor.nav.students'), Icon: Users, end: false },
     { to: '/instructor/analytics', label: t('instructor.nav.analytics'), Icon: BarChart3, end: false },

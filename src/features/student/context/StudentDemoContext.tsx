@@ -10,6 +10,11 @@ import {
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import {
+  fetchMyCertificates,
+  studentRequestCertificate,
+  type LiveCertificateRecord,
+} from '../../../services/certificateService';
+import {
   fetchMyCommunityHub,
   fetchMyMessagingHub,
   type CourseCommunityRecord,
@@ -114,6 +119,13 @@ export interface StudentDemoContextValue {
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   certificates: StudentCertificate[];
+  liveCertificates: LiveCertificateRecord[];
+  requestCourseCertificate: (
+    courseSlug: string,
+    preferredNameAr?: string,
+    preferredNameEn?: string,
+  ) => Promise<{ ok: boolean; certificateCode?: string; error?: string }>;
+  refreshCertificates: () => Promise<void>;
   notificationPrefs: StudentNotificationPreferences;
   updateNotificationPref: (key: keyof StudentNotificationPreferences, value: boolean) => void;
 }
@@ -142,6 +154,7 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
   const [certificates, setCertificates] = useState<StudentCertificate[]>(
     import.meta.env.DEV ? INITIAL_CERTIFICATES : [],
   );
+  const [liveCertificates, setLiveCertificates] = useState<LiveCertificateRecord[]>([]);
   const [notificationPrefs, setNotificationPrefs] =
     useState<StudentNotificationPreferences>(INITIAL_NOTIFICATION_PREFS);
 
@@ -303,21 +316,6 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
           const nextLessonId =
             !alreadyDone && nextIdx < lessonIds.length ? lessonIds[nextIdx] : lessonId;
 
-          if (!alreadyDone && lessonIds.length > 0 && nextCompleted.length >= lessonIds.length) {
-            setCertificates((certs) => {
-              if (certs.some((c) => c.courseSlug === courseSlug)) return certs;
-              return [
-                ...certs,
-                {
-                  id: `cert-demo-${courseSlug}`,
-                  courseSlug,
-                  certificateCode: `ATHAR-DEMO-2026-00${certs.length + 1}`,
-                  issuedLabel: { ar: 'الآن', en: 'Just now' },
-                },
-              ];
-            });
-          }
-
           return {
             ...record,
             completedLessonIds: nextCompleted,
@@ -469,10 +467,56 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
     }
   }, [user]);
 
+  const refreshCertificates = useCallback(async () => {
+    if (!user) {
+      setLiveCertificates([]);
+      return;
+    }
+    const res = await fetchMyCertificates();
+    if (!res.error) {
+      const ownCerts = res.certificates.filter((c) => c.studentId === user.id);
+      setLiveCertificates(ownCerts);
+      setCertificates(
+        ownCerts
+          .filter((c) => c.status === 'approved')
+          .map((c) => ({
+            id: c.id,
+            courseSlug: c.courseSlug,
+            certificateCode: c.certificateCode,
+            issuedLabel: { ar: c.completionDate, en: c.completionDate },
+          })),
+      );
+    }
+  }, [user]);
+
+  const requestCourseCertificate = useCallback(
+    async (
+      courseSlug: string,
+      preferredNameAr?: string,
+      preferredNameEn?: string,
+    ): Promise<{ ok: boolean; certificateCode?: string; error?: string }> => {
+      const courseDbId = platform.getCourseDbId(courseSlug);
+      if (!courseDbId) {
+        return { ok: false, error: 'Course not found in database.' };
+      }
+      const res = await studentRequestCertificate({
+        courseId: courseDbId,
+        preferredNameAr,
+        preferredNameEn,
+      });
+      if (res.ok) {
+        await refreshCertificates();
+      }
+      return res;
+    },
+    [platform, refreshCertificates],
+  );
+
   useEffect(() => {
     if (!user) return;
     void refreshCommunicationHub();
-  }, [refreshCommunicationHub, user, platform.studentEnrolledCourses.length]);
+    void refreshCertificates();
+  }, [refreshCertificates, refreshCommunicationHub, user, platform.studentEnrolledCourses.length]);
 
   const startConversationWithInstructor = useCallback(
     async (
@@ -681,6 +725,9 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       markNotificationRead: platform.markStudentNotificationRead,
       markAllNotificationsRead: platform.markAllStudentNotificationsRead,
       certificates,
+      liveCertificates,
+      requestCourseCertificate,
+      refreshCertificates,
       notificationPrefs,
       updateNotificationPref,
     }),
@@ -722,6 +769,9 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       sendMessage,
       markConversationRead,
       certificates,
+      liveCertificates,
+      requestCourseCertificate,
+      refreshCertificates,
       notificationPrefs,
       updateNotificationPref,
     ],

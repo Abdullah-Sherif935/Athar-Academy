@@ -10,6 +10,12 @@ import {
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import {
+  fetchMyCertificates,
+  instructorReviewCertificate,
+  type LiveCertificateRecord,
+  type ReviewCertificateInput,
+} from '../../../services/certificateService';
+import {
   fetchMyAnnouncements,
   fetchMyCommunityHub,
   fetchMyMessagingHub,
@@ -201,6 +207,11 @@ export interface InstructorDemoContextValue {
   ) => Promise<{ ok: boolean; recipientsCount: number; postedToCommunity: boolean; error?: string }>;
   conversations: InstructorConversationItem[];
   messagingContacts: LiveMessagingContact[];
+  courseCertificates: LiveCertificateRecord[];
+  reviewCourseCertificate: (
+    input: ReviewCertificateInput,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  refreshCertificates: () => Promise<void>;
   startConversationWithStudent: (
     courseId: string,
     studentUserId: string,
@@ -237,6 +248,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
     import.meta.env.DEV ? INITIAL_INSTRUCTOR_CONVERSATIONS : [],
   );
   const [messagingContacts, setMessagingContacts] = useState<LiveMessagingContact[]>([]);
+  const [courseCertificates, setCourseCertificates] = useState<LiveCertificateRecord[]>([]);
   const [notificationPrefs, setNotificationPrefs] =
     useState<InstructorNotificationPreferences>(INITIAL_INSTRUCTOR_PREFS);
 
@@ -292,17 +304,41 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
     }
   }, [user]);
 
+  const refreshCertificates = useCallback(async () => {
+    if (!user) {
+      setCourseCertificates([]);
+      return;
+    }
+    const res = await fetchMyCertificates();
+    if (!res.error) {
+      setCourseCertificates(res.certificates);
+    }
+  }, [user]);
+
+  const reviewCourseCertificate = useCallback(
+    async (input: ReviewCertificateInput): Promise<{ ok: boolean; error?: string }> => {
+      const res = await instructorReviewCertificate(input);
+      if (res.ok) {
+        await refreshCertificates();
+      }
+      return res;
+    },
+    [refreshCertificates],
+  );
+
   // Hydrate real instructor profile, assigned courses, and communication hub from Supabase
   const refreshInstructorData = useCallback(async () => {
     if (!user) {
       setRealAssignedSlugs(null);
       setRealCanConfirmPaymentSlugs(null);
+      setCourseCertificates([]);
       return;
     }
     const [res] = await Promise.all([
       fetchOwnInstructorPortalData(user.id),
       refreshLiveCatalog(),
       refreshCommunicationHub(),
+      refreshCertificates(),
     ]);
     setRealAssignedSlugs(res.assignedCourseSlugs);
     setRealCanConfirmPaymentSlugs(res.canConfirmPaymentCourseSlugs);
@@ -318,7 +354,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
         expertise: ip.expertise,
       }));
     }
-  }, [refreshCommunicationHub, refreshLiveCatalog, user]);
+  }, [refreshCertificates, refreshCommunicationHub, refreshLiveCatalog, user]);
 
   useEffect(() => {
     void refreshInstructorData();
@@ -957,6 +993,9 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
       broadcastCourseUpdate,
       conversations,
       messagingContacts,
+      courseCertificates,
+      reviewCourseCertificate,
+      refreshCertificates,
       startConversationWithStudent,
       sendMessage,
       markConversationRead,
@@ -1020,6 +1059,9 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
       broadcastCourseUpdate,
       conversations,
       messagingContacts,
+      courseCertificates,
+      reviewCourseCertificate,
+      refreshCertificates,
       startConversationWithStudent,
       sendMessage,
       markConversationRead,
