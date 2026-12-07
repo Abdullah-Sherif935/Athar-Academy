@@ -1,16 +1,23 @@
-import { CheckCircle2, ClipboardCheck, Mail, ShieldAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Check, CheckCircle2, ClipboardCheck, Copy, Mail, ShieldAlert, Ticket, Users } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../../app/providers/AuthProvider';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { Alert, Badge, Button, Card, EmptyState, Modal, Select, Textarea } from '../../../components/ui';
 import type { EnrollmentRequestRecord, EnrollmentRequestStatus } from '../../../data/mock/student';
+import {
+  fetchInstructorMyPromoCodes,
+  type PromoCodeRecord,
+} from '../../../services/promoCodeService';
 import { AdminStatusBadge } from '../../admin/components/AdminStatusBadge';
 import { StudentPageHeader } from '../../student/components/StudentPageHeader';
 import { useInstructorDemo } from '../context/InstructorDemoContext';
 
 export function InstructorEnrollmentsPage() {
   const { t, locale } = useI18n();
+  const { user } = useAuth();
+  const isAr = locale === 'ar';
   const { courses, students } = usePlatformDemo();
   const {
     isInstructorDisabled,
@@ -30,6 +37,42 @@ export function InstructorEnrollmentsPage() {
   const [declarationChecked, setDeclarationChecked] = useState(false);
   const [rejectTargetId, setRejectTargetId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [myPromoCodes, setMyPromoCodes] = useState<PromoCodeRecord[]>([]);
+  const [copiedPromoId, setCopiedPromoId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    void fetchInstructorMyPromoCodes().then(({ promoCodes }) => {
+      if (active) setMyPromoCodes(promoCodes);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const handleCopyPromoCode = async (promo: PromoCodeRecord) => {
+    try {
+      await navigator.clipboard.writeText(promo.code);
+      setCopiedPromoId(promo.id);
+      window.setTimeout(() => {
+        setCopiedPromoId((prev) => (prev === promo.id ? null : prev));
+      }, 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const formatPromoExpiry = (iso: string) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return new Intl.DateTimeFormat(isAr ? 'ar-EG' : 'en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    }).format(d);
+  };
 
   const filtered = useMemo(
     () =>
@@ -89,6 +132,188 @@ export function InstructorEnrollmentsPage() {
       <Alert variant="info" title={t('instructor.selfService.enrollments.businessNoticeTitle')}>
         {t('instructor.selfService.enrollments.businessNoticeBody')}
       </Alert>
+
+      {/* Assigned Campaign Promo Codes */}
+      {myPromoCodes.length > 0 ? (
+        <Card className="details-stack" style={{ gap: 14 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Ticket size={18} style={{ color: 'var(--brand-teal-text)' }} aria-hidden="true" />
+              <h2 className="text-h3">
+                {isAr
+                  ? 'أكواد الخصم الموزّعة لك للحملات الإعلانية'
+                  : 'Your Assigned Campaign Promo Codes'}
+              </h2>
+            </div>
+            <Badge variant="teal">
+              {myPromoCodes.length}{' '}
+              {isAr ? (myPromoCodes.length === 1 ? 'كود' : 'أكواد') : myPromoCodes.length === 1 ? 'code' : 'codes'}
+            </Badge>
+          </div>
+
+          <div className="grid-2">
+            {myPromoCodes.map((promo) => {
+              const isExpired =
+                Boolean(promo.expiresAt) && new Date(promo.expiresAt).getTime() <= Date.now();
+              const isLimitReached = promo.remainingStudents <= 0;
+              const isActiveNow = promo.isActive && !isExpired && !isLimitReached;
+              const isCopied = copiedPromoId === promo.id;
+              const usedPct = Math.min(
+                100,
+                Math.round(
+                  (promo.usedStudentsCount / Math.max(1, promo.maxUniqueStudents)) * 100,
+                ),
+              );
+
+              return (
+                <div
+                  key={promo.id}
+                  style={{
+                    padding: 14,
+                    borderRadius: 'var(--radius-md)',
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface-subtle)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <code
+                        dir="ltr"
+                        style={{
+                          fontWeight: 800,
+                          fontSize: '0.95rem',
+                          letterSpacing: '0.04em',
+                          padding: '4px 10px',
+                          borderRadius: 'var(--radius-sm)',
+                          background: 'var(--surface)',
+                          border: '1px solid var(--border)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {promo.code}
+                      </code>
+                      <Badge variant="teal">-{promo.discountPercent}%</Badge>
+                      <Badge variant={isActiveNow ? 'success' : isExpired ? 'warning' : 'neutral'}>
+                        {isActiveNow
+                          ? isAr
+                            ? 'نشط'
+                            : 'Active'
+                          : !promo.isActive
+                            ? isAr
+                              ? 'موقوف'
+                              : 'Inactive'
+                            : isExpired
+                              ? isAr
+                                ? 'منتهي الصلاحية'
+                                : 'Expired'
+                              : isAr
+                                ? 'مكتمل الحد'
+                                : 'Limit Reached'}
+                      </Badge>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => void handleCopyPromoCode(promo)}
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check size={14} style={{ color: 'var(--success)' }} aria-hidden="true" />
+                          <span>{isAr ? 'تم النسخ' : 'Copied'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} aria-hidden="true" />
+                          <span>{isAr ? 'نسخ الكود' : 'Copy Code'}</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <Badge variant={promo.scope === 'instructor_courses' ? 'brand' : 'neutral'}>
+                      {promo.scope === 'instructor_courses'
+                        ? isAr
+                          ? 'دوراتك فقط'
+                          : 'Your Courses Only'
+                        : isAr
+                          ? 'كل دورات المنصة'
+                          : 'All Platform Courses'}
+                    </Badge>
+                    <Badge variant="neutral">
+                      {isAr
+                        ? `حتى ${promo.maxCoursesPerStudent} ${promo.maxCoursesPerStudent === 1 ? 'دورة' : 'دورات'}/طالب`
+                        : `Up to ${promo.maxCoursesPerStudent} ${promo.maxCoursesPerStudent === 1 ? 'course' : 'courses'}/student`}
+                    </Badge>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div
+                      className="text-caption"
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <Users size={13} aria-hidden="true" />
+                        {isAr ? 'المقاعد المتبقية للطلاب:' : 'Remaining student slots:'}{' '}
+                        <strong style={{ color: 'var(--text-primary)' }}>
+                          <bdi className="ltr-inline">
+                            {promo.remainingStudents} / {promo.maxUniqueStudents}
+                          </bdi>
+                        </strong>
+                      </span>
+                      <span>
+                        {isAr ? 'ينتهي:' : 'Expires:'} {formatPromoExpiry(promo.expiresAt)}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        width: '100%',
+                        height: 6,
+                        borderRadius: 'var(--radius-full)',
+                        background: 'var(--surface)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${usedPct}%`,
+                          height: '100%',
+                          borderRadius: 'var(--radius-full)',
+                          background: isLimitReached ? 'var(--brand-orange)' : 'var(--brand-teal)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      ) : null}
 
       {/* Stats Strip */}
       <div className="admin-stats-grid">
@@ -204,11 +429,47 @@ export function InstructorEnrollmentsPage() {
                     </td>
                     <td>{req.requestedAt[locale]}</td>
                     <td>
-                      <Badge variant="neutral">
-                        {req.isFreeSnapshot
-                          ? t('admin.paymentStatuses.not_required')
-                          : `${req.priceSnapshot.toLocaleString()} ${req.currency}`}
-                      </Badge>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+                        {req.isFreeSnapshot ? (
+                          <Badge variant="neutral">{t('admin.paymentStatuses.not_required')}</Badge>
+                        ) : req.promoCode &&
+                          req.originalPrice != null &&
+                          req.originalPrice > req.priceSnapshot ? (
+                          <>
+                            <span
+                              className="text-caption"
+                              style={{
+                                textDecoration: 'line-through',
+                                color: 'var(--text-secondary)',
+                              }}
+                            >
+                              {req.originalPrice.toLocaleString()} {req.currency}
+                            </span>
+                            <Badge variant="success">
+                              {req.priceSnapshot === 0
+                                ? isAr
+                                  ? 'مجاني 100%'
+                                  : '100% Free'
+                                : `${req.priceSnapshot.toLocaleString()} ${req.currency}`}
+                            </Badge>
+                          </>
+                        ) : (
+                          <Badge variant="neutral">
+                            {`${req.priceSnapshot.toLocaleString()} ${req.currency}`}
+                          </Badge>
+                        )}
+                        {req.promoCode ? (
+                          <Badge variant="teal">
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <Ticket size={11} aria-hidden="true" />
+                              <bdi className="ltr-inline">
+                                {req.promoCode}
+                                {req.discountPercent ? ` · -${req.discountPercent}%` : ''}
+                              </bdi>
+                            </span>
+                          </Badge>
+                        ) : null}
+                      </div>
                     </td>
                     <td>
                       <Badge variant={req.paymentStatus === 'confirmed' ? 'success' : 'neutral'}>
@@ -349,10 +610,47 @@ export function InstructorEnrollmentsPage() {
               {t('instructor.selfService.enrollments.confirmDisclaimer')}
             </Alert>
             <div className="meta-kv-list">
+              {confirmTarget.promoCode ? (
+                <>
+                  <div className="meta-kv-row">
+                    <span>{isAr ? 'البرومو كود' : 'Promo Code'}</span>
+                    <Badge variant="teal">
+                      <bdi className="ltr-inline">
+                        {confirmTarget.promoCode}
+                        {confirmTarget.discountPercent ? ` · -${confirmTarget.discountPercent}%` : ''}
+                      </bdi>
+                    </Badge>
+                  </div>
+                  {confirmTarget.originalPrice != null &&
+                  confirmTarget.originalPrice > confirmTarget.priceSnapshot ? (
+                    <div className="meta-kv-row">
+                      <span>{isAr ? 'السعر الأصلي' : 'Original Price'}</span>
+                      <span
+                        style={{
+                          textDecoration: 'line-through',
+                          color: 'var(--text-secondary)',
+                        }}
+                      >
+                        {confirmTarget.originalPrice.toLocaleString()} {confirmTarget.currency}
+                      </span>
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
               <div className="meta-kv-row">
-                <span>{t('admin.enrollmentOversight.priceColumn')}</span>
-                <strong>
-                  {confirmTarget.priceSnapshot.toLocaleString()} {confirmTarget.currency}
+                <span>
+                  {confirmTarget.promoCode
+                    ? isAr
+                      ? 'المبلغ المطلوب بعد الخصم'
+                      : 'Discounted Amount Due'
+                    : t('admin.enrollmentOversight.priceColumn')}
+                </span>
+                <strong style={confirmTarget.promoCode ? { color: 'var(--success)' } : undefined}>
+                  {confirmTarget.priceSnapshot === 0
+                    ? isAr
+                      ? 'مجاني 100%'
+                      : '100% Free'
+                    : `${confirmTarget.priceSnapshot.toLocaleString()} ${confirmTarget.currency}`}
                 </strong>
               </div>
             </div>

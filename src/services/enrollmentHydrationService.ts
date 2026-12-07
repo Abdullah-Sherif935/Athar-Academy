@@ -171,6 +171,15 @@ export async function fetchOperationalSnapshot(
         priceSnapshot: Number(r.price_snapshot ?? 0),
         currency: (r.currency as CourseCurrency) ?? 'EGP',
         isFreeSnapshot: Boolean(r.is_free_snapshot),
+        promoCode: typeof r.promo_code_snapshot === 'string' && r.promo_code_snapshot.trim()
+          ? r.promo_code_snapshot
+          : undefined,
+        originalPrice:
+          r.original_price_snapshot != null ? Number(r.original_price_snapshot) : undefined,
+        discountPercent:
+          r.discount_percent_snapshot != null ? Number(r.discount_percent_snapshot) : undefined,
+        discountAmount:
+          r.discount_amount_snapshot != null ? Number(r.discount_amount_snapshot) : undefined,
         studentMessage: r.student_message ?? undefined,
         requestedAt: formatDateLabel(r.created_at),
         updatedAt: formatDateLabel(r.updated_at ?? r.created_at),

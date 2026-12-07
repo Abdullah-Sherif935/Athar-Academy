@@ -242,6 +242,7 @@ export interface PlatformDemoContextValue {
   submitDemoStudentEnrollmentRequest: (
     courseSlug: string,
     studentMessage?: string,
+    promoCode?: string,
   ) => {
     ok: boolean;
     reason?: 'enrolled' | 'pending' | 'closed';
@@ -1872,6 +1873,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
     (
       courseSlug: string,
       studentMessage?: string,
+      promoCode?: string,
     ): { ok: boolean; reason?: 'enrolled' | 'pending' | 'closed' } => {
       const course = courses.find((c) => c.slug === courseSlug);
       if (course && !course.pricing.enrollmentOpen) {
@@ -1896,6 +1898,8 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
       const leadInstructorSlug =
         course?.leadInstructorSlug ?? course?.instructorSlugs[0] ?? 'dr-tariq-al-mansour';
 
+      const normalizedPromoCode = promoCode?.trim() ? promoCode.trim().toUpperCase() : undefined;
+
       const newReq: EnrollmentRequestRecord = {
         id: `req-demo-${Date.now()}`,
         studentId: user?.id ?? 'stu-sara',
@@ -1906,6 +1910,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
         priceSnapshot,
         currency,
         isFreeSnapshot,
+        promoCode: normalizedPromoCode,
         studentMessage: studentMessage?.trim() || undefined,
         requestedAt: { ar: 'الآن', en: 'Just now' },
         updatedAt: { ar: 'الآن', en: 'Just now' },
@@ -1944,7 +1949,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
       if (user) {
         const dbCourseId = courseIdBySlugRef.current[courseSlug];
         if (dbCourseId) {
-          void rpcSubmitEnrollment(dbCourseId, studentMessage).then(({ error }) => {
+          void rpcSubmitEnrollment(dbCourseId, studentMessage, normalizedPromoCode).then(({ error }) => {
             if (error) setOperationalError(error.message);
             void refreshOperationalData();
           });

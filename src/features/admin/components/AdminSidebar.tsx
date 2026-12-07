@@ -13,6 +13,7 @@ import {
   Settings,
   ShieldAlert,
   Star,
+  Ticket,
   Users,
   X,
 } from 'lucide-react';
@@ -74,6 +75,12 @@ export function AdminSidebar({
       to: '/admin/enrollments',
       label: t('admin.nav.enrollments'),
       Icon: ClipboardCheck,
+      end: false,
+    },
+    {
+      to: '/admin/promo-codes',
+      label: locale === 'ar' ? 'أكواد الخصم' : 'Promo Codes',
+      Icon: Ticket,
       end: false,
     },
     {

@@ -147,6 +147,10 @@ export interface EnrollmentRequestRecord {
   priceSnapshot: number;
   currency: 'EGP' | 'USD' | 'SAR';
   isFreeSnapshot: boolean;
+  promoCode?: string;
+  originalPrice?: number;
+  discountPercent?: number;
+  discountAmount?: number;
   studentMessage?: string;
   reviewNote?: BilingualText;
   paymentConfirmation?: PaymentConfirmationDeclaration;

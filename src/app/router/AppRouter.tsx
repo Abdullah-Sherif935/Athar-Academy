@@ -319,6 +319,11 @@ const AdminEnrollmentsPage = lazy(() =>
     default: m.AdminEnrollmentsPage,
   })),
 );
+const AdminPromoCodesPage = lazy(() =>
+  import('../../features/admin/pages/AdminPromoCodesPage').then((m) => ({
+    default: m.AdminPromoCodesPage,
+  })),
+);
 const AdminApprovalsPage = lazy(() =>
   import('../../features/admin/pages/AdminApprovalsPage').then((m) => ({
     default: m.AdminApprovalsPage,
@@ -465,6 +470,7 @@ export function AppRouter() {
             <Route path="courses/:courseId" element={<AdminCourseDetailsPage />} />
             <Route path="disciplines" element={<AdminDisciplinesPage />} />
             <Route path="enrollments" element={<AdminEnrollmentsPage />} />
+            <Route path="promo-codes" element={<AdminPromoCodesPage />} />
             <Route path="approvals" element={<AdminApprovalsPage />} />
             <Route path="moderation" element={<AdminModerationPage />} />
             <Route path="reviews" element={<AdminReviewsPage />} />

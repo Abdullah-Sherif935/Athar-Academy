@@ -83,6 +83,7 @@ export interface StudentDemoContextValue {
   requestEnrollment: (
     courseSlug: string,
     studentMessage?: string,
+    promoCode?: string,
   ) => { ok: boolean; reason?: 'enrolled' | 'pending' | 'closed' };
   toggleLessonComplete: (
     courseSlug: string,

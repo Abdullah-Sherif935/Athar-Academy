@@ -523,11 +523,16 @@ export async function fetchLiveCatalog(options?: {
 // Enrollment & Direct Payment Transactional RPCs
 // ============================================================================
 
-export async function rpcSubmitEnrollment(courseId: string, studentMessage?: string) {
+export async function rpcSubmitEnrollment(
+  courseId: string,
+  studentMessage?: string,
+  promoCode?: string,
+) {
   if (!supabase) return { data: null, error: new Error('Supabase not configured') };
   return supabase.rpc('rpc_submit_enrollment_request', {
     p_course_id: courseId,
     p_student_message: studentMessage ?? null,
+    p_promo_code: promoCode?.trim() || null,
   });
 }
 

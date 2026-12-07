@@ -1,4 +1,4 @@
-import { FolderSearch, Mail } from 'lucide-react';
+import { FolderSearch, Mail, Ticket } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
@@ -70,12 +70,42 @@ export function InstructorEnrollmentDetailsPage() {
             </div>
             <div className="meta-kv-row">
               <span>{t('admin.enrollmentOversight.priceColumn')}</span>
-              <strong>
-                {request.isFreeSnapshot
-                  ? t('admin.paymentStatuses.not_required')
-                  : `${request.priceSnapshot.toLocaleString()} ${request.currency}`}
-              </strong>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                {request.promoCode &&
+                request.originalPrice != null &&
+                request.originalPrice > request.priceSnapshot ? (
+                  <span
+                    className="text-caption"
+                    style={{ textDecoration: 'line-through', color: 'var(--text-secondary)' }}
+                  >
+                    {request.originalPrice.toLocaleString()} {request.currency}
+                  </span>
+                ) : null}
+                <strong>
+                  {request.isFreeSnapshot
+                    ? t('admin.paymentStatuses.not_required')
+                    : request.priceSnapshot === 0
+                      ? locale === 'ar'
+                        ? 'مجاني 100%'
+                        : '100% Free'
+                      : `${request.priceSnapshot.toLocaleString()} ${request.currency}`}
+                </strong>
+              </div>
             </div>
+            {request.promoCode ? (
+              <div className="meta-kv-row">
+                <span>{locale === 'ar' ? 'البرومو كود' : 'Promo Code'}</span>
+                <Badge variant="teal">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                    <Ticket size={12} aria-hidden="true" />
+                    <bdi className="ltr-inline">
+                      {request.promoCode}
+                      {request.discountPercent ? ` · -${request.discountPercent}%` : ''}
+                    </bdi>
+                  </span>
+                </Badge>
+              </div>
+            ) : null}
             <div className="meta-kv-row">
               <span>{t('admin.enrollmentOversight.paymentStatus')}</span>
               <Badge variant={request.paymentStatus === 'confirmed' ? 'success' : 'neutral'}>

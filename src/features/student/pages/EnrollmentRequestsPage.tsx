@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, Mail, Play } from 'lucide-react';
+import { AlertTriangle, ClipboardList, Mail, Play, Ticket } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
@@ -79,10 +79,36 @@ export function EnrollmentRequestsPage() {
                       {t(`admin.paymentStatuses.${req.paymentStatus}`)}
                     </Badge>
                     <Badge variant="brand">
-                      {req.isFreeSnapshot
-                        ? t('admin.paymentStatuses.not_required')
-                        : `${req.priceSnapshot.toLocaleString()} ${req.currency}`}
+                      {req.isFreeSnapshot ? (
+                        t('admin.paymentStatuses.not_required')
+                      ) : req.promoCode && req.originalPrice != null && req.originalPrice > req.priceSnapshot ? (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ textDecoration: 'line-through', opacity: 0.7 }}>
+                            {req.originalPrice.toLocaleString()} {req.currency}
+                          </span>
+                          <strong>
+                            {req.priceSnapshot === 0
+                              ? locale === 'ar'
+                                ? 'مجاني 100%'
+                                : '100% Free'
+                              : `${req.priceSnapshot.toLocaleString()} ${req.currency}`}
+                          </strong>
+                        </span>
+                      ) : (
+                        `${req.priceSnapshot.toLocaleString()} ${req.currency}`
+                      )}
                     </Badge>
+                    {req.promoCode ? (
+                      <Badge variant="teal">
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Ticket size={12} aria-hidden="true" />
+                          <bdi className="ltr-inline">
+                            {req.promoCode}
+                            {req.discountPercent ? ` · -${req.discountPercent}%` : ''}
+                          </bdi>
+                        </span>
+                      </Badge>
+                    ) : null}
                     {discipline ? <Badge variant="neutral">{discipline.name[locale]}</Badge> : null}
                   </div>
                   <span className="text-caption" style={{ color: 'var(--text-secondary)' }}>
