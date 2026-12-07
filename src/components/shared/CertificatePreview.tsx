@@ -12,6 +12,10 @@ function formatDateReadable(isoDate: string, locale: 'ar' | 'en'): string {
   });
 }
 
+/**
+ * Exact A4 Landscape (297mm x 210mm, aspect-ratio 297/210) visual preview matching
+ * the exported A4 Landscape PDF (`certificatePdf.ts`) 1:1 using container-relative units (`cqw`).
+ */
 export function CertificatePreview({
   certificate,
   locale,
@@ -35,225 +39,345 @@ export function CertificatePreview({
     certificate.customNote.ar ||
     certificate.customNote.en
   ).trim();
+  const yearLabel = (certificate.completionDate || '').slice(0, 4) || String(new Date().getFullYear());
 
   return (
     <div
-      dir={isAr ? 'rtl' : 'ltr'}
       style={{
-        position: 'relative',
-        background: '#FFFFFF',
-        color: '#142B4A',
-        border: '4px solid #142B4A',
-        borderRadius: 12,
-        padding: 'clamp(16px, 3vw, 28px)',
-        boxShadow: '0 10px 30px rgba(20, 43, 74, 0.12)',
-        overflow: 'hidden',
-        textAlign: 'center',
+        width: '100%',
+        maxWidth: 960,
+        marginInline: 'auto',
       }}
     >
-      {/* Inner Gold Frame */}
       <div
+        dir={isAr ? 'rtl' : 'ltr'}
         style={{
-          border: '1.5px solid #F59E0B',
-          borderRadius: 8,
-          padding: 'clamp(16px, 3vw, 28px)',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 12,
+          position: 'relative',
+          width: '100%',
+          aspectRatio: '297 / 210',
+          containerType: 'inline-size',
+          background: '#FFFFFF',
+          color: '#142B4A',
+          borderRadius: 10,
+          boxShadow: '0 14px 36px rgba(20, 43, 74, 0.16)',
+          overflow: 'hidden',
+          textAlign: 'center',
+          fontFamily: isAr ? '"Cairo", "Inter", sans-serif' : '"Inter", "Cairo", sans-serif',
         }}
       >
-        {/* Official ATHAR ACADEMY Logo */}
-        <img
-          src={BRAND_CONFIG.assets.primaryLogo}
-          alt={BRAND_CONFIG.alt[locale]}
+        {/* Corner Architectural Ribbons matching A4 Landscape PDF */}
+        <svg
+          viewBox="0 0 2480 1754"
+          preserveAspectRatio="none"
+          aria-hidden="true"
           style={{
-            height: 52,
-            maxWidth: '75%',
-            objectFit: 'contain',
-          }}
-        />
-
-        <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748B', letterSpacing: '0.04em' }}>
-          {isAr
-            ? 'أكاديمية أثر · تعلّم · تطوّر · اصنع أثرًا'
-            : 'ATHAR ACADEMY · LEARN · GROW · MAKE AN IMPACT'}
-        </div>
-
-        <h3
-          style={{
-            margin: '4px 0 0',
-            fontSize: 'clamp(1.2rem, 2.4vw, 1.65rem)',
-            fontWeight: 800,
-            color: '#142B4A',
-          }}
-        >
-          {isAr ? 'شهادة إتمام دورة تدريبية' : 'CERTIFICATE OF COMPLETION'}
-        </h3>
-
-        <div style={{ display: 'flex', gap: 6, width: 120, justifyContent: 'center' }} aria-hidden="true">
-          <span style={{ flex: 1, height: 3, borderRadius: 4, background: '#16B8A6' }} />
-          <span style={{ flex: 1, height: 3, borderRadius: 4, background: '#F59E0B' }} />
-        </div>
-
-        <div style={{ fontSize: '0.85rem', color: '#475569', fontWeight: 600 }}>
-          {isAr ? 'تشهد أكاديمية أثر بأن المتدرب / المتدربة' : 'THIS CERTIFICATE IS PROUDLY PRESENTED TO'}
-        </div>
-
-        <div
-          style={{
-            fontSize: 'clamp(1.3rem, 2.8vw, 1.9rem)',
-            fontWeight: 800,
-            color: '#2563EB',
-            borderBottom: '1.5px solid #CBD5E1',
-            paddingBottom: 6,
-            paddingInline: 20,
-            maxWidth: '100%',
-            wordBreak: 'break-word',
-          }}
-        >
-          {studentName}
-        </div>
-
-        <div style={{ fontSize: '0.85rem', color: '#475569', fontWeight: 600 }}>
-          {isAr
-            ? 'قد أتمّ بنجاح جميع متطلبات الدورة التدريبية'
-            : 'FOR SUCCESSFULLY COMPLETING ALL REQUIREMENTS OF THE COURSE'}
-        </div>
-
-        <div
-          style={{
-            fontSize: 'clamp(1.05rem, 2vw, 1.35rem)',
-            fontWeight: 800,
-            color: '#142B4A',
-            maxWidth: '92%',
-          }}
-        >
-          {courseTitle}
-        </div>
-
-        {customNote ? (
-          <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#0F766E', maxWidth: '88%' }}>
-            {customNote}
-          </div>
-        ) : null}
-
-        {/* Metadata Strip */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-            gap: 10,
+            position: 'absolute',
+            inset: 0,
             width: '100%',
-            marginTop: 6,
+            height: '100%',
+            pointerEvents: 'none',
           }}
         >
-          <div
-            style={{
-              background: '#F8FAFC',
-              border: '1px solid #E2E8F0',
-              borderTop: '3px solid #16B8A6',
-              borderRadius: 8,
-              padding: '10px 8px',
-            }}
-          >
-            <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 700 }}>
-              {isAr ? 'عدد الساعات التدريبية' : 'TRAINING HOURS'}
-            </div>
-            <div style={{ fontSize: '0.9rem', color: '#142B4A', fontWeight: 800, marginTop: 4 }}>
-              {formatCourseHoursLabel(certificate.courseHours, locale)}
-            </div>
-          </div>
+          <polygon points="0,0 310,0 0,310" fill="#142B4A" />
+          <polygon points="0,310 310,0 360,0 0,360" fill="#16B8A6" />
+          <polygon points="2480,1754 2170,1754 2480,1444" fill="#142B4A" />
+          <polygon points="2480,1444 2170,1754 2120,1754 2480,1394" fill="#F59E0B" />
+        </svg>
 
-          <div
-            style={{
-              background: '#F8FAFC',
-              border: '1px solid #E2E8F0',
-              borderTop: '3px solid #2563EB',
-              borderRadius: 8,
-              padding: '10px 8px',
-            }}
-          >
-            <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 700 }}>
-              {isAr ? 'تاريخ إتمام الدورة' : 'COMPLETION DATE'}
-            </div>
-            <div style={{ fontSize: '0.9rem', color: '#142B4A', fontWeight: 800, marginTop: 4 }}>
-              {formatDateReadable(certificate.completionDate, locale)}
-            </div>
-          </div>
-
-          <div
-            style={{
-              background: '#F8FAFC',
-              border: '1px solid #E2E8F0',
-              borderTop: '3px solid #F59E0B',
-              borderRadius: 8,
-              padding: '10px 8px',
-            }}
-          >
-            <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: 700 }}>
-              {isAr ? 'رقم الشهادة' : 'CERTIFICATE ID'}
-            </div>
-            <div
-              className="ltr-inline"
-              style={{ fontSize: '0.88rem', color: '#142B4A', fontWeight: 800, marginTop: 4 }}
-            >
-              {certificate.certificateCode}
-            </div>
-          </div>
-        </div>
-
-        {/* Signature Footer */}
+        {/* Outer Navy Frame */}
         <div
           style={{
+            position: 'absolute',
+            inset: '3%',
+            border: '0.4cqw solid #142B4A',
+            padding: '0.9cqw',
+            boxSizing: 'border-box',
             display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-around',
-            gap: 16,
-            width: '100%',
-            marginTop: 10,
-            paddingTop: 12,
-            borderTop: '1px solid #E2E8F0',
           }}
         >
-          <div style={{ minWidth: 140 }}>
-            <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#142B4A' }}>
-              {instructorName}
-            </div>
-            <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: 2 }}>
-              {instructorTitle}
-            </div>
-          </div>
-
+          {/* Inner Gold Frame */}
           <div
             style={{
-              width: 58,
-              height: 58,
-              borderRadius: '50%',
-              background: '#142B4A',
-              border: '3px solid #F59E0B',
-              color: '#FFFFFF',
+              flex: 1,
+              border: '0.14cqw solid #F59E0B',
+              padding: '2.2cqw 4.5cqw 1.8cqw',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '0.58rem',
-              fontWeight: 800,
-              lineHeight: 1.2,
+              justifyContent: 'space-between',
+              boxSizing: 'border-box',
+              overflow: 'hidden',
             }}
-            aria-hidden="true"
           >
-            <span style={{ color: '#F59E0B' }}>VERIFIED</span>
-            <span>ATHAR</span>
-          </div>
+            {/* Header: Official Logo + Tagline + Title */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5cqw' }}>
+              <img
+                src={BRAND_CONFIG.assets.primaryLogo}
+                alt={BRAND_CONFIG.alt[locale]}
+                style={{
+                  height: '5.8cqw',
+                  maxWidth: '30cqw',
+                  objectFit: 'contain',
+                }}
+              />
 
-          <div style={{ minWidth: 140 }}>
-            <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#142B4A' }}>
-              {isAr ? 'إدارة أكاديمية أثر' : 'ATHAR ACADEMY'}
+              <div
+                style={{
+                  fontSize: '1.05cqw',
+                  fontWeight: 700,
+                  color: '#64748B',
+                  letterSpacing: '0.03em',
+                }}
+              >
+                {isAr
+                  ? 'أكاديمية أثر · تعلّم · تطوّر · اصنع أثرًا'
+                  : 'ATHAR ACADEMY · LEARN · GROW · MAKE AN IMPACT'}
+              </div>
+
+              <h3
+                style={{
+                  margin: '0.4cqw 0 0',
+                  fontSize: '2.85cqw',
+                  fontWeight: 800,
+                  color: '#142B4A',
+                  lineHeight: 1.2,
+                }}
+              >
+                {isAr ? 'شهادة إتمام دورة تدريبية' : 'CERTIFICATE OF COMPLETION'}
+              </h3>
+
+              <div
+                style={{
+                  display: 'flex',
+                  gap: '0.5cqw',
+                  width: '16cqw',
+                  marginTop: '0.3cqw',
+                }}
+                aria-hidden="true"
+              >
+                <span style={{ flex: 1, height: '0.26cqw', borderRadius: 4, background: '#16B8A6' }} />
+                <span style={{ flex: 1, height: '0.26cqw', borderRadius: 4, background: '#F59E0B' }} />
+              </div>
             </div>
-            <div style={{ fontSize: '0.74rem', color: '#64748B', marginTop: 2 }}>
-              {isAr ? 'الاعتماد الأكاديمي الرسمي' : 'Official Verification'}
+
+            {/* Recipient & Course Block */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '0.6cqw',
+                width: '100%',
+              }}
+            >
+              <div style={{ fontSize: '1.35cqw', color: '#475569', fontWeight: 600 }}>
+                {isAr
+                  ? 'تشهد أكاديمية أثر بأن المتدرب / المتدربة'
+                  : 'THIS CERTIFICATE IS PROUDLY PRESENTED TO'}
+              </div>
+
+              <div
+                style={{
+                  fontSize: '3.2cqw',
+                  fontWeight: 800,
+                  color: '#2563EB',
+                  borderBottom: '0.12cqw solid #CBD5E1',
+                  paddingBottom: '0.45cqw',
+                  paddingInline: '4cqw',
+                  maxWidth: '90%',
+                  lineHeight: 1.2,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {studentName}
+              </div>
+
+              <div style={{ fontSize: '1.3cqw', color: '#475569', fontWeight: 600, marginTop: '0.25cqw' }}>
+                {isAr
+                  ? 'قد أتمّ بنجاح جميع متطلبات الدورة التدريبية'
+                  : 'FOR SUCCESSFULLY COMPLETING ALL REQUIREMENTS OF THE COURSE'}
+              </div>
+
+              <div
+                style={{
+                  fontSize: '2.25cqw',
+                  fontWeight: 800,
+                  color: '#142B4A',
+                  maxWidth: '88%',
+                  lineHeight: 1.25,
+                }}
+              >
+                {courseTitle}
+              </div>
+
+              {customNote ? (
+                <div
+                  style={{
+                    fontSize: '1.2cqw',
+                    fontWeight: 700,
+                    color: '#0F766E',
+                    maxWidth: '85%',
+                    lineHeight: 1.25,
+                  }}
+                >
+                  {customNote}
+                </div>
+              ) : null}
+            </div>
+
+            {/* Metadata Strip: Always 3 Horizontal Columns */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: '1.8cqw',
+                width: '90%',
+              }}
+            >
+              <div
+                style={{
+                  background: '#F8FAFC',
+                  border: '0.12cqw solid #E2E8F0',
+                  borderTop: '0.28cqw solid #16B8A6',
+                  borderRadius: '0.7cqw',
+                  padding: '0.9cqw 0.8cqw',
+                }}
+              >
+                <div style={{ fontSize: '1cqw', color: '#64748B', fontWeight: 700 }}>
+                  {isAr ? 'عدد الساعات التدريبية' : 'TRAINING HOURS'}
+                </div>
+                <div style={{ fontSize: '1.35cqw', color: '#142B4A', fontWeight: 800, marginTop: '0.35cqw' }}>
+                  {formatCourseHoursLabel(certificate.courseHours, locale)}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  background: '#F8FAFC',
+                  border: '0.12cqw solid #E2E8F0',
+                  borderTop: '0.28cqw solid #2563EB',
+                  borderRadius: '0.7cqw',
+                  padding: '0.9cqw 0.8cqw',
+                }}
+              >
+                <div style={{ fontSize: '1cqw', color: '#64748B', fontWeight: 700 }}>
+                  {isAr ? 'تاريخ إتمام الدورة' : 'COMPLETION DATE'}
+                </div>
+                <div style={{ fontSize: '1.35cqw', color: '#142B4A', fontWeight: 800, marginTop: '0.35cqw' }}>
+                  {formatDateReadable(certificate.completionDate, locale)}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  background: '#F8FAFC',
+                  border: '0.12cqw solid #E2E8F0',
+                  borderTop: '0.28cqw solid #F59E0B',
+                  borderRadius: '0.7cqw',
+                  padding: '0.9cqw 0.8cqw',
+                }}
+              >
+                <div style={{ fontSize: '1cqw', color: '#64748B', fontWeight: 700 }}>
+                  {isAr ? 'رقم التحقق للشهادة' : 'CERTIFICATE ID'}
+                </div>
+                <div
+                  className="ltr-inline"
+                  style={{
+                    fontSize: '1.3cqw',
+                    color: '#142B4A',
+                    fontWeight: 800,
+                    marginTop: '0.35cqw',
+                    fontFamily: '"Inter", sans-serif',
+                  }}
+                >
+                  {certificate.certificateCode}
+                </div>
+              </div>
+            </div>
+
+            {/* Footer: Always 3 Horizontal Columns (Instructor · Seal · Academy) */}
+            <div style={{ width: '92%', display: 'flex', flexDirection: 'column', gap: '0.6cqw' }}>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr auto 1fr',
+                  alignItems: 'center',
+                  gap: '2cqw',
+                  width: '100%',
+                }}
+              >
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '1.45cqw', fontWeight: 800, color: '#142B4A' }}>
+                    {instructorName}
+                  </div>
+                  <div
+                    style={{
+                      width: '68%',
+                      height: '0.1cqw',
+                      background: '#94A3B8',
+                      margin: '0.45cqw auto',
+                    }}
+                  />
+                  <div style={{ fontSize: '1.02cqw', color: '#64748B', fontWeight: 600 }}>
+                    {instructorTitle}
+                  </div>
+                </div>
+
+                {/* Official Gold & Navy Verification Seal */}
+                <div
+                  style={{
+                    width: '7.4cqw',
+                    height: '7.4cqw',
+                    borderRadius: '50%',
+                    background: '#142B4A',
+                    border: '0.32cqw solid #F59E0B',
+                    boxShadow: 'inset 0 0 0 0.45cqw #142B4A, inset 0 0 0 0.56cqw #16B8A6',
+                    color: '#FFFFFF',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontFamily: '"Inter", sans-serif',
+                    lineHeight: 1.15,
+                  }}
+                  aria-hidden="true"
+                >
+                  <span style={{ color: '#F59E0B', fontSize: '0.92cqw', fontWeight: 800 }}>VERIFIED</span>
+                  <span style={{ fontSize: '0.88cqw', fontWeight: 700 }}>ATHAR</span>
+                  <span style={{ color: '#94A3B8', fontSize: '0.72cqw', fontWeight: 600 }}>{yearLabel}</span>
+                </div>
+
+                <div style={{ textAlign: 'center' }}>
+                  <div style={{ fontSize: '1.45cqw', fontWeight: 800, color: '#142B4A' }}>
+                    {isAr ? 'إدارة أكاديمية أثر' : 'ATHAR ACADEMY'}
+                  </div>
+                  <div
+                    style={{
+                      width: '68%',
+                      height: '0.1cqw',
+                      background: '#94A3B8',
+                      margin: '0.45cqw auto',
+                    }}
+                  />
+                  <div style={{ fontSize: '1.02cqw', color: '#64748B', fontWeight: 600 }}>
+                    {isAr ? 'الاعتماد الأكاديمي الرسمي' : 'Official Academic Verification'}
+                  </div>
+                </div>
+              </div>
+
+              <div
+                dir="ltr"
+                style={{
+                  fontSize: '0.88cqw',
+                  color: '#94A3B8',
+                  fontFamily: '"Inter", sans-serif',
+                  fontWeight: 500,
+                }}
+              >
+                {`ATHAR ACADEMY · https://athar.eng-abdullah.work · ID: ${certificate.certificateCode}`}
+              </div>
             </div>
           </div>
         </div>
