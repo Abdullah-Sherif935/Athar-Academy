@@ -41,7 +41,7 @@ export function BrandLogo({
       } ${className}`.trim()}
     >
       <img
-        src={BRAND_CONFIG.assets.primaryLogo}
+        src={isDarkSurface ? BRAND_CONFIG.assets.primaryLogoDark : BRAND_CONFIG.assets.primaryLogo}
         alt={altText}
         decoding="async"
         className="brand-logo__img brand-logo__img--horizontal"

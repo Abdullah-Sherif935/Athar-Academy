@@ -25,18 +25,14 @@
 }
 
 .brand-logo--on-dark {
-  background: linear-gradient(135deg, rgba(248, 250, 252, 0.94), rgba(226, 232, 240, 0.9));
-  padding-block: 5px;
-  padding-inline: 14px;
-  border-radius: var(--radius-full);
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  box-shadow: 0 2px 12px rgba(2, 6, 23, 0.35), 0 0 16px rgba(96, 165, 250, 0.14);
-  transition: box-shadow 180ms ease, border-color 180ms ease;
+  background: transparent;
+  padding: 0;
+  border: none;
+  box-shadow: none;
 }
 
-.brand-logo--on-dark:hover {
-  border-color: rgba(148, 163, 184, 0.52);
-  box-shadow: 0 4px 16px rgba(2, 6, 23, 0.42), 0 0 20px rgba(96, 165, 250, 0.22);
+.brand-logo--on-dark .brand-logo__img {
+  filter: drop-shadow(0 2px 8px rgba(2, 6, 23, 0.35));
 }
 
 .brand-logo--icon.brand-logo--sm {

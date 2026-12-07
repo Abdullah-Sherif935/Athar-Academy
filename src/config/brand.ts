@@ -1,4 +1,5 @@
 import primaryLogo from '../assets/athar-logo-horizontal.png';
+import primaryLogoDark from '../assets/athar-logo-horizontal-dark.png';
 import appIcon from '../assets/athar-logo-icon.png';
 
 export const BRAND_CONFIG = {
@@ -16,6 +17,7 @@ export const BRAND_CONFIG = {
   },
   assets: {
     primaryLogo,
+    primaryLogoDark,
     appIcon,
   },
   alt: {
