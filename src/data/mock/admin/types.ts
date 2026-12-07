@@ -151,6 +151,7 @@ export interface PlatformDiscipline {
 
 export interface PlatformInstructor {
   slug: string;
+  userId?: string;
   name: BilingualText;
   title: BilingualText;
   initials: string;

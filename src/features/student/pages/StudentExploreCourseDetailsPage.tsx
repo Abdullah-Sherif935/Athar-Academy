@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
-import { DisciplineIcon } from '../../../components/shared';
+import { CourseReviewsSection, DisciplineIcon } from '../../../components/shared';
 import { Alert, Badge, Button, Card, EmptyState, Input, Modal, Textarea } from '../../../components/ui';
 import { validatePromoCode, type PromoValidationResult } from '../../../services/promoCodeService';
 import { formatDurationClock, getLessonDurationSeconds } from '../../../utils/videoDuration';
@@ -251,6 +251,13 @@ export function StudentExploreCourseDetailsPage() {
               </ul>
             </Card>
           </div>
+
+          {/* Course & Instructor Reviews */}
+          <CourseReviewsSection
+            courseId={getCourseDbId(course.slug)}
+            instructorName={instructors.map((i) => i.name[locale]).join(' · ') || undefined}
+            locale={locale}
+          />
         </div>
 
         {/* Enrollment Action Sidebar */}

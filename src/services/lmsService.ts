@@ -226,6 +226,7 @@ function mapCatalogSnapshot(raw: {
       : [];
     return {
       slug: ip.slug,
+      userId: ip.user_id,
       name: { ar: nameAr, en: nameEn },
       title: { ar: ip.title_ar ?? '', en: ip.title_en ?? '' },
       initials,

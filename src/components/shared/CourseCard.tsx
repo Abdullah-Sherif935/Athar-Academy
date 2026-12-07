@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Clock, User } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Clock, Star, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../app/providers/PlatformDemoContext';
@@ -6,8 +6,20 @@ import type { PlatformCourse } from '../../data/mock/admin';
 import type { Course } from '../../data/mock';
 import { Badge, Card } from '../ui';
 import { DisciplineIcon } from './DisciplineIcon';
+import './reviews.css';
 
-export function CourseCard({ course }: { course: Course | PlatformCourse }) {
+export interface CourseCardRatingSummary {
+  avgRating: number;
+  reviewCount: number;
+}
+
+export function CourseCard({
+  course,
+  ratingSummary,
+}: {
+  course: Course | PlatformCourse;
+  ratingSummary?: CourseCardRatingSummary;
+}) {
   const { locale, dir, t } = useI18n();
   const { disciplines, instructors: allInstructors } = usePlatformDemo();
   const discipline = disciplines.find((d) => d.slug === course.disciplineSlug);
@@ -36,6 +48,26 @@ export function CourseCard({ course }: { course: Course | PlatformCourse }) {
           ) : null}
           {course.priceLabel ? (
             <Badge variant="orange">{course.priceLabel[locale]}</Badge>
+          ) : null}
+          {ratingSummary && ratingSummary.reviewCount > 0 ? (
+            <span
+              className="course-rating-pill"
+              aria-label={
+                locale === 'ar'
+                  ? `التقييم ${ratingSummary.avgRating.toFixed(1)} من 5 من ${ratingSummary.reviewCount} تقييم`
+                  : `Rated ${ratingSummary.avgRating.toFixed(1)} out of 5 from ${ratingSummary.reviewCount} reviews`
+              }
+            >
+              <Star
+                size={12}
+                style={{ color: '#F59E0B', fill: '#F59E0B', flexShrink: 0 }}
+                aria-hidden="true"
+              />
+              <span className="ltr-inline">{ratingSummary.avgRating.toFixed(1)}</span>
+              <span className="course-rating-pill__count ltr-inline">
+                ({ratingSummary.reviewCount})
+              </span>
+            </span>
           ) : null}
         </div>
 

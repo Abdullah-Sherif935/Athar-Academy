@@ -2,6 +2,7 @@ import { FileText, FolderSearch, MessageSquare, Play } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
+import { CourseReviewsSection } from '../../../components/shared';
 import { Alert, Badge, Card, EmptyState } from '../../../components/ui';
 import { CourseProgressBar } from '../components/CourseProgressBar';
 import { LessonItem } from '../components/LessonItem';
@@ -11,7 +12,8 @@ import { useStudentDemo } from '../context/StudentDemoContext';
 export function StudentCourseOverviewPage() {
   const { courseId = '' } = useParams();
   const { t, locale } = useI18n();
-  const { courses, instructors: allInstructors, isHydratingLiveData } = usePlatformDemo();
+  const { courses, instructors: allInstructors, isHydratingLiveData, getCourseDbId } =
+    usePlatformDemo();
   const { enrolledCourses, getCourseProgress, isLessonUnlocked } = useStudentDemo();
 
   const course = courses.find((c) => c.slug === courseId);
@@ -149,6 +151,12 @@ export function StudentCourseOverviewPage() {
             </Card>
             );
           })}
+
+          <CourseReviewsSection
+            courseId={getCourseDbId(course.slug)}
+            instructorName={instructors.map((i) => i.name[locale]).join(' · ') || undefined}
+            locale={locale}
+          />
         </div>
 
         <aside className="details-sidebar">

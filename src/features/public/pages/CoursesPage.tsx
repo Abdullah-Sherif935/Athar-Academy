@@ -1,11 +1,15 @@
 import { FolderSearch } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { CourseCard, SearchBar } from '../../../components/shared';
 import { Badge, Button, EmptyState } from '../../../components/ui';
 import type { CourseLevel } from '../../../data/mock';
+import {
+  fetchAllCourseRatingSummaries,
+  type CourseRatingBadgeMap,
+} from '../../../services/reviewService';
 
 const LEVEL_RANK: Record<CourseLevel, number> = {
   beginner: 1,
@@ -15,7 +19,21 @@ const LEVEL_RANK: Record<CourseLevel, number> = {
 
 export function CoursesPage() {
   const { t, locale } = useI18n();
-  const { courses: allPlatformCourses, disciplines: allDisciplines } = usePlatformDemo();
+  const { courses: allPlatformCourses, disciplines: allDisciplines, getCourseDbId } =
+    usePlatformDemo();
+  const [courseRatings, setCourseRatings] = useState<CourseRatingBadgeMap>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAllCourseRatingSummaries().then(({ badges }) => {
+      if (!cancelled) {
+        setCourseRatings(badges);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const publishedCourses = useMemo(
     () => allPlatformCourses.filter((c) => c.status === 'published'),
     [allPlatformCourses],
@@ -165,9 +183,24 @@ export function CoursesPage() {
 
           {filtered.length > 0 ? (
             <div className="grid-3">
-              {filtered.map((course) => (
-                <CourseCard key={course.slug} course={course} />
-              ))}
+              {filtered.map((course) => {
+                const dbId = getCourseDbId(course.slug);
+                const badge = dbId ? courseRatings[dbId] : undefined;
+                return (
+                  <CourseCard
+                    key={course.slug}
+                    course={course}
+                    ratingSummary={
+                      badge && badge.courseReviewCount > 0
+                        ? {
+                            avgRating: badge.courseAvgRating,
+                            reviewCount: badge.courseReviewCount,
+                          }
+                        : undefined
+                    }
+                  />
+                );
+              })}
             </div>
           ) : (
             <EmptyState

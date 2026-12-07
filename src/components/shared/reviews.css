@@ -1,0 +1,447 @@
+/* ==========================================================================
+   ATHAR ACADEMY — 5-Star Reviews & Ratings UI
+   Bilingual (AR RTL / EN LTR) + Light/Dark Theme Tokens
+   ========================================================================== */
+
+/* StarRating */
+.star-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+
+.star-rating__stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.star-rating--lg .star-rating__stars {
+  gap: 4px;
+}
+
+.star-rating__star-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.star-rating__star-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  pointer-events: none;
+}
+
+.star-rating__star-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.star-rating--lg .star-rating__star-btn {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px;
+}
+
+.star-rating__star-btn:hover {
+  transform: scale(1.1);
+  background: var(--brand-orange-soft);
+}
+
+.star-rating__star-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.star-rating__star-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
+}
+
+.star-rating__value {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.star-rating__count {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.star-rating--sm .star-rating__value,
+.star-rating--sm .star-rating__count {
+  font-size: 0.8125rem;
+}
+
+.star-rating--md .star-rating__value,
+.star-rating--md .star-rating__count {
+  font-size: 0.875rem;
+}
+
+.star-rating--lg .star-rating__value,
+.star-rating--lg .star-rating__count {
+  font-size: 1rem;
+}
+
+/* Course Card Rating Pill */
+.course-rating-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  background: var(--brand-orange-soft);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: var(--warning);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.course-rating-pill__count {
+  font-weight: 500;
+  opacity: 0.88;
+}
+
+/* CourseReviewsSection */
+.reviews-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.reviews-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(190px, 240px) 1fr;
+  gap: 24px;
+  align-items: center;
+}
+
+@media (max-width: 680px) {
+  .reviews-summary-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+
+.reviews-summary-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 18px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  gap: 8px;
+}
+
+.reviews-summary-score__number {
+  font-size: 2.75rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.reviews-summary-score__out-of {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.reviews-summary-score__count {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.reviews-instructor-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-block-start: 16px;
+  border-radius: var(--radius-md);
+  background: var(--brand-teal-soft);
+  border: 1px solid rgba(22, 184, 166, 0.28);
+}
+
+.reviews-instructor-badge__info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.reviews-instructor-badge__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--brand-teal-text);
+}
+
+.reviews-instructor-badge__name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.reviews-instructor-badge__score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 5 -> 1 Star Distribution Bar Chart */
+.reviews-dist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.reviews-dist-row {
+  display: grid;
+  grid-template-columns: 54px 1fr 48px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8125rem;
+}
+
+.reviews-dist-row__label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.reviews-dist-row__track {
+  height: 9px;
+  border-radius: var(--radius-full);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.reviews-dist-row__fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--brand-orange);
+  transition: width 260ms ease;
+}
+
+.reviews-dist-row__pct {
+  color: var(--text-secondary);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* Interactive Review Form & My Review Card */
+.reviews-form-card {
+  border-color: rgba(37, 99, 235, 0.25);
+}
+
+.reviews-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 680px) {
+  .reviews-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.reviews-rating-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.reviews-rating-picker__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.reviews-rating-picker__hint {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.reviews-char-count {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.reviews-my-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-color: rgba(22, 184, 166, 0.35);
+  background: var(--surface);
+}
+
+.reviews-my-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Review Item Cards */
+.reviews-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.review-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.review-item-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.review-item-card__author {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.review-item-card__avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-full);
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue-text);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.review-item-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.review-item-card__name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.review-item-card__name {
+  font-weight: 700;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.review-item-card__date {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.review-item-card__ratings {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.review-item-card__instructor-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--brand-orange-soft);
+  color: var(--warning);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-item-card__comment {
+  margin: 0;
+  color: var(--text-primary);
+  line-height: 1.7;
+  font-size: 0.9375rem;
+  white-space: pre-wrap;
+}
+
+.review-item-card__instructor-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border-inline-start: 3px solid var(--brand-teal);
+}
+
+.review-item-card__instructor-callout-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--brand-teal-text);
+}
+
+.review-item-card__instructor-callout-body {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  line-height: 1.65;
+  white-space: pre-wrap;
+}

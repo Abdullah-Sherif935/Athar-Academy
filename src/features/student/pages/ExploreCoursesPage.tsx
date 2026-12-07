@@ -1,11 +1,16 @@
-import { ArrowLeft, ArrowRight, Clock, FolderSearch, User } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Clock, FolderSearch, Star, User } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { DisciplineIcon, SearchBar } from '../../../components/shared';
+import '../../../components/shared/reviews.css';
 import { Badge, Button, Card, EmptyState } from '../../../components/ui';
 import type { CourseLevel } from '../../../data/mock';
+import {
+  fetchAllCourseRatingSummaries,
+  type CourseRatingBadgeMap,
+} from '../../../services/reviewService';
 import { EnrollmentStatusBadge } from '../components/EnrollmentStatusBadge';
 import { StudentPageHeader } from '../components/StudentPageHeader';
 import { useStudentDemo } from '../context/StudentDemoContext';
@@ -18,8 +23,25 @@ function parseWeeks(durationEn: string): number {
 export function ExploreCoursesPage() {
   const { t, locale, dir } = useI18n();
   const { getCourseAvailability } = useStudentDemo();
-  const { courses: allCourses, disciplines: allDisciplines, instructors: allInstructors } =
-    usePlatformDemo();
+  const {
+    courses: allCourses,
+    disciplines: allDisciplines,
+    instructors: allInstructors,
+    getCourseDbId,
+  } = usePlatformDemo();
+  const [courseRatings, setCourseRatings] = useState<CourseRatingBadgeMap>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAllCourseRatingSummaries().then(({ badges }) => {
+      if (!cancelled) {
+        setCourseRatings(badges);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const catalogCourses = useMemo(
     () => allCourses.filter((c) => c.status !== 'archived'),
     [allCourses],
@@ -197,6 +219,8 @@ export function ExploreCoursesPage() {
               .map((slug) => allInstructors.find((i) => i.slug === slug))
               .filter((i): i is NonNullable<typeof i> => Boolean(i));
             const availability = getCourseAvailability(course.slug);
+            const dbId = getCourseDbId(course.slug);
+            const ratingBadge = dbId ? courseRatings[dbId] : undefined;
 
             return (
               <Card key={course.slug} interactive className="public-course-card">
@@ -216,6 +240,28 @@ export function ExploreCoursesPage() {
                     <Badge variant="neutral">
                       <bdi className="ltr-inline">{course.code}</bdi>
                     </Badge>
+                    {ratingBadge && ratingBadge.courseReviewCount > 0 ? (
+                      <span
+                        className="course-rating-pill"
+                        aria-label={
+                          locale === 'ar'
+                            ? `التقييم ${ratingBadge.courseAvgRating.toFixed(1)} من 5 من ${ratingBadge.courseReviewCount} تقييم`
+                            : `Rated ${ratingBadge.courseAvgRating.toFixed(1)} out of 5 from ${ratingBadge.courseReviewCount} reviews`
+                        }
+                      >
+                        <Star
+                          size={12}
+                          style={{ color: '#F59E0B', fill: '#F59E0B', flexShrink: 0 }}
+                          aria-hidden="true"
+                        />
+                        <span className="ltr-inline">
+                          {ratingBadge.courseAvgRating.toFixed(1)}
+                        </span>
+                        <span className="course-rating-pill__count ltr-inline">
+                          ({ratingBadge.courseReviewCount})
+                        </span>
+                      </span>
+                    ) : null}
                   </div>
 
                   <h2 className="text-h3">

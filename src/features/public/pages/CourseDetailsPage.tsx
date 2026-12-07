@@ -13,6 +13,7 @@ import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import {
   CourseCard,
+  CourseReviewsSection,
   DisciplineIcon,
   InstructorCard,
   SectionHeading,
@@ -24,7 +25,7 @@ export function CourseDetailsPage() {
   const { slug = '' } = useParams();
   const { t, locale } = useI18n();
   const { user } = useAuth();
-  const { courses, disciplines, instructors: allInstructors } = usePlatformDemo();
+  const { courses, disciplines, instructors: allInstructors, getCourseDbId } = usePlatformDemo();
 
   const course = courses.find((c) => c.slug === slug && c.status === 'published');
 
@@ -233,6 +234,13 @@ export function CourseDetailsPage() {
                 ))}
               </div>
             </div>
+
+            {/* Course & Instructor Reviews */}
+            <CourseReviewsSection
+              courseId={getCourseDbId(course.slug)}
+              instructorName={instructors.map((inst) => inst.name[locale]).join(' · ') || undefined}
+              locale={locale}
+            />
           </div>
 
           {/* Sticky Sidebar */}
