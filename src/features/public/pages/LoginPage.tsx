@@ -18,6 +18,7 @@ export function LoginPage() {
     user,
     primaryRole,
     isLoading,
+    isPasswordRecovery,
   } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -37,6 +38,10 @@ export function LoginPage() {
           // ignore
         }
       }
+      if (!isLoading && isPasswordRecovery) {
+        navigate('/set-password', { replace: true });
+        return;
+      }
       if (!isLoading && user && primaryRole) {
         let nextRoute = getHomeRouteForRole(primaryRole);
         try {
@@ -50,7 +55,7 @@ export function LoginPage() {
         }
         navigate(nextRoute, { replace: true });
       }
-    }, [isLoading, navigate, primaryRole, user]);
+    }, [isLoading, isPasswordRecovery, navigate, primaryRole, user]);
 
     useEffect(() => {
       const searchParams = new URLSearchParams(window.location.search);

@@ -1,5 +1,5 @@
 import { CheckCircle2, KeyRound } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { useI18n } from '../../../app/providers/I18nProvider';
@@ -20,8 +20,18 @@ export function SetPasswordPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const redirectTimerRef = useRef<number | null>(null);
 
   const isAr = locale === 'ar';
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current !== null) {
+        window.clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const tokenHash = searchParams.get('token_hash');
@@ -83,7 +93,10 @@ export function SetPasswordPage() {
     setSubmitting(false);
     setDone(true);
 
-    setTimeout(() => {
+    if (redirectTimerRef.current !== null) {
+      window.clearTimeout(redirectTimerRef.current);
+    }
+    redirectTimerRef.current = window.setTimeout(() => {
       navigate(getHomeRoute(), { replace: true });
     }, 1000);
   };

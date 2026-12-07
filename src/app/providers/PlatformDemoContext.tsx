@@ -104,7 +104,7 @@ function readInitialAdminActive(): boolean {
 export interface PlatformDemoContextValue {
   getCourseDbId: (courseSlug: string) => string | undefined;
   getDisciplineDbId: (disciplineSlug: string) => string | undefined;
-  refreshLiveCatalog: () => Promise<void>;
+  refreshLiveCatalog: (force?: boolean) => Promise<void>;
   refreshOperationalData: () => Promise<void>;
   isHydratingLiveData: boolean;
   operationalError: string | null;
@@ -312,12 +312,15 @@ export interface PlatformDemoContextValue {
 const PlatformDemoContext = createContext<PlatformDemoContextValue | null>(null);
 
 export function PlatformDemoProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, isLoading: isAuthLoading } = useAuth();
   const courseIdBySlugRef = useRef<Record<string, string>>({});
   const courseSlugByIdRef = useRef<Record<string, string>>({});
   const disciplineIdBySlugRef = useRef<Record<string, string>>({});
   const instructorSlugByIdRef = useRef<Record<string, string>>({});
   const courseLeadSlugBySlugRef = useRef<Record<string, string>>({});
+  const inFlightCatalogRef = useRef<{ key: string; promise: Promise<void> } | null>(null);
+  const lastCatalogFetchRef = useRef<{ key: string; fetchedAt: number } | null>(null);
+  const hadAuthenticatedUserRef = useRef<boolean>(false);
   const getCourseDbId = useCallback((slug: string) => courseIdBySlugRef.current[slug], []);
   const getDisciplineDbId = useCallback((slug: string) => disciplineIdBySlugRef.current[slug], []);
   const [isAdminDemoActive, setIsAdminDemoActive] = useState<boolean>(readInitialAdminActive);
@@ -381,69 +384,106 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
     setStudents(snap.students);
   }, [user]);
 
-  // Hydrate live catalog from Supabase PostgreSQL (preserves local fallback only in offline DEV)
-  const refreshLiveCatalog = useCallback(async () => {
-    const snapshot = await fetchLiveCatalog();
-    if (!snapshot) return;
-    courseIdBySlugRef.current = snapshot.courseIdBySlug;
-    courseSlugByIdRef.current = snapshot.courseSlugById;
-    disciplineIdBySlugRef.current = snapshot.disciplineIdBySlug;
-    instructorSlugByIdRef.current = snapshot.instructorSlugById;
-    const leadMap: Record<string, string> = {};
-    snapshot.courses.forEach((c) => {
-      if (c.leadInstructorSlug) leadMap[c.slug] = c.leadInstructorSlug;
-    });
-    courseLeadSlugBySlugRef.current = leadMap;
+  // Hydrate live catalog from Supabase PostgreSQL (deduplicated with in-flight ref + 30s TTL cache)
+  const CATALOG_CACHE_TTL_MS = 30_000;
+  const refreshLiveCatalog = useCallback(
+    async (force = false) => {
+      const authKey = user ? `auth:${user.id}` : 'guest';
+      const now = Date.now();
+      const last = lastCatalogFetchRef.current;
+      if (!force && last && last.key === authKey && now - last.fetchedAt < CATALOG_CACHE_TTL_MS) {
+        return;
+      }
 
-    if (snapshot.disciplines.length > 0) {
-      setDisciplines(snapshot.disciplines);
-    }
-    if (snapshot.instructors.length > 0) {
-      if (import.meta.env.DEV && !user) {
-        const liveInstSlugs = new Set(snapshot.instructors.map((i) => i.slug));
-        setInstructors([
-          ...snapshot.instructors,
-          ...INITIAL_PLATFORM_INSTRUCTORS.filter((i) => !liveInstSlugs.has(i.slug)),
-        ]);
-      } else {
-        setInstructors(snapshot.instructors);
+      const inFlight = inFlightCatalogRef.current;
+      if (!force && inFlight && inFlight.key === authKey) {
+        return inFlight.promise;
       }
-    }
-    if (snapshot.courses.length > 0) {
-      if (import.meta.env.DEV && !user) {
-        const liveSlugs = new Set(snapshot.courses.map((c) => c.slug));
-        setCourses([
-          ...snapshot.courses,
-          ...INITIAL_PLATFORM_COURSES.filter((c) => !liveSlugs.has(c.slug)),
-        ]);
-      } else {
-        setCourses(snapshot.courses);
-      }
-    }
-  }, [user]);
+
+      const promise = (async () => {
+        const snapshot = await fetchLiveCatalog({ authenticated: Boolean(user) });
+        if (!snapshot) return;
+        lastCatalogFetchRef.current = { key: authKey, fetchedAt: Date.now() };
+        courseIdBySlugRef.current = snapshot.courseIdBySlug;
+        courseSlugByIdRef.current = snapshot.courseSlugById;
+        disciplineIdBySlugRef.current = snapshot.disciplineIdBySlug;
+        instructorSlugByIdRef.current = snapshot.instructorSlugById;
+        const leadMap: Record<string, string> = {};
+        snapshot.courses.forEach((c) => {
+          if (c.leadInstructorSlug) leadMap[c.slug] = c.leadInstructorSlug;
+        });
+        courseLeadSlugBySlugRef.current = leadMap;
+
+        if (snapshot.disciplines.length > 0) {
+          setDisciplines(snapshot.disciplines);
+        }
+        if (snapshot.instructors.length > 0) {
+          if (import.meta.env.DEV && !user) {
+            const liveInstSlugs = new Set(snapshot.instructors.map((i) => i.slug));
+            setInstructors([
+              ...snapshot.instructors,
+              ...INITIAL_PLATFORM_INSTRUCTORS.filter((i) => !liveInstSlugs.has(i.slug)),
+            ]);
+          } else {
+            setInstructors(snapshot.instructors);
+          }
+        }
+        if (snapshot.courses.length > 0) {
+          if (import.meta.env.DEV && !user) {
+            const liveSlugs = new Set(snapshot.courses.map((c) => c.slug));
+            setCourses([
+              ...snapshot.courses,
+              ...INITIAL_PLATFORM_COURSES.filter((c) => !liveSlugs.has(c.slug)),
+            ]);
+          } else {
+            setCourses(snapshot.courses);
+          }
+        }
+      })().finally(() => {
+        if (inFlightCatalogRef.current?.promise === promise) {
+          inFlightCatalogRef.current = null;
+        }
+      });
+
+      inFlightCatalogRef.current = { key: authKey, promise };
+      return promise;
+    },
+    [user],
+  );
 
   const [isHydratingLiveData, setIsHydratingLiveData] = useState(true);
 
   useEffect(() => {
+    // Wait for AuthProvider to finish INITIAL_SESSION resolution before fetching catalog
+    if (isAuthLoading) return;
+
     let active = true;
     setIsHydratingLiveData(true);
     void (async () => {
       try {
+        if (!user) {
+          // Reset user-specific operational state on sign-out (or guest load in prod)
+          if (hadAuthenticatedUserRef.current || !import.meta.env.DEV) {
+            setOperationalError(null);
+            setEnrollmentRequests([]);
+            setStudentEnrolledCourses([]);
+            setHydratedLessonNotes({});
+            setHydratedPlaybackPositions({});
+            setHydratedWatchProgress({});
+            setStudentNotifications([]);
+            setEnrollmentAuditLog([]);
+            setEnrollmentDisputes([]);
+            setStudents([]);
+          }
+          hadAuthenticatedUserRef.current = false;
+          await refreshLiveCatalog();
+          return;
+        }
+
+        hadAuthenticatedUserRef.current = true;
         await refreshLiveCatalog();
         if (!active) return;
-        if (user) {
-          await refreshOperationalData();
-        } else if (!import.meta.env.DEV) {
-          setEnrollmentRequests([]);
-          setStudentEnrolledCourses([]);
-          setHydratedLessonNotes({});
-          setHydratedPlaybackPositions({});
-          setHydratedWatchProgress({});
-          setStudentNotifications([]);
-          setEnrollmentAuditLog([]);
-          setEnrollmentDisputes([]);
-          setStudents([]);
-        }
+        await refreshOperationalData();
       } finally {
         if (active) setIsHydratingLiveData(false);
       }
@@ -451,7 +491,7 @@ export function PlatformDemoProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [refreshLiveCatalog, refreshOperationalData, user]);
+  }, [isAuthLoading, refreshLiveCatalog, refreshOperationalData, user]);
   const [approvalHistory, setApprovalHistory] = useState<ApprovalHistoryItem[]>(
     import.meta.env.DEV ? INITIAL_APPROVAL_HISTORY : [],
   );

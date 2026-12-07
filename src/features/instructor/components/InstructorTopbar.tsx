@@ -7,7 +7,13 @@ import { ThemeSwitcher } from '../../../components/brand/ThemeSwitcher';
 import { Badge } from '../../../components/ui';
 import { useInstructorDemo } from '../context/InstructorDemoContext';
 
-export function InstructorTopbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
+export function InstructorTopbar({
+  onOpenMobileNav,
+  isMobileNavOpen = false,
+}: {
+  onOpenMobileNav: () => void;
+  isMobileNavOpen?: boolean;
+}) {
   const { t, locale } = useI18n();
   const { user, profile: authProfile } = useAuth();
   const { profile, conversations } = useInstructorDemo();
@@ -29,6 +35,7 @@ export function InstructorTopbar({ onOpenMobileNav }: { onOpenMobileNav: () => v
           type="button"
           className="mobile-menu-btn student-mobile-trigger"
           onClick={onOpenMobileNav}
+          aria-expanded={isMobileNavOpen}
           aria-label={t('a11y.openMenu')}
         >
           <Menu size={20} aria-hidden="true" />
@@ -69,7 +76,11 @@ export function InstructorTopbar({ onOpenMobileNav }: { onOpenMobileNav: () => v
             </span>
           ) : null}
         </Link>
-        <Link to="/instructor/profile" className="student-avatar-pill">
+        <Link
+          to="/instructor/profile"
+          className="student-avatar-pill"
+          aria-label={`${t('instructor.nav.profile')}: ${displayName}`}
+        >
           <span className="student-avatar-pill__circle" aria-hidden="true">
             {displayInitials}
           </span>

@@ -35,6 +35,7 @@ export function BrandLogo({
 
   return (
     <span
+      data-surface={isDarkSurface ? 'dark' : 'light'}
       className={`brand-logo brand-logo--horizontal brand-logo--${size} ${
         isDarkSurface ? 'brand-logo--on-dark' : ''
       } ${className}`.trim()}
@@ -42,6 +43,7 @@ export function BrandLogo({
       <img
         src={BRAND_CONFIG.assets.primaryLogo}
         alt={altText}
+        decoding="async"
         className="brand-logo__img brand-logo__img--horizontal"
       />
     </span>

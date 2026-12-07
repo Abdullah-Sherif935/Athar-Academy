@@ -1,24 +1,37 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+const ALLOWED_ORIGINS = new Set([
+  'https://athar.eng-abdullah.work',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
 
-function jsonResponse(body: Record<string, unknown>, status = 200) {
+function getCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('Origin') ?? '';
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+  if (ALLOWED_ORIGINS.has(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
+}
+
+function jsonResponse(req: Request, body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
   });
 }
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
   }
   if (req.method !== 'POST') {
-    return jsonResponse({ error: 'METHOD_NOT_ALLOWED' }, 405);
+    return jsonResponse(req, { error: 'METHOD_NOT_ALLOWED' }, 405);
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
@@ -26,13 +39,13 @@ Deno.serve(async (req: Request) => {
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-    return jsonResponse({ error: 'SERVER_MISCONFIGURED' }, 500);
+    return jsonResponse(req, { error: 'SERVER_MISCONFIGURED' }, 500);
   }
 
   const authHeader = req.headers.get('Authorization') ?? '';
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
   if (!token) {
-    return jsonResponse({ error: 'UNAUTHORIZED', message: 'Missing authorization token.' }, 401);
+    return jsonResponse(req, { error: 'UNAUTHORIZED', message: 'Missing authorization token.' }, 401);
   }
 
   const supabaseUser = createClient(supabaseUrl, anonKey, {
@@ -40,7 +53,7 @@ Deno.serve(async (req: Request) => {
   });
   const { data: userData, error: userErr } = await supabaseUser.auth.getUser(token);
   if (userErr || !userData?.user) {
-    return jsonResponse({ error: 'UNAUTHORIZED', message: 'Invalid or expired session.' }, 401);
+    return jsonResponse(req, { error: 'UNAUTHORIZED', message: 'Invalid or expired session.' }, 401);
   }
   const callerId = userData.user.id;
 
@@ -60,6 +73,7 @@ Deno.serve(async (req: Request) => {
 
   if (!callerRole || callerProfile?.account_status !== 'active') {
     return jsonResponse(
+      req,
       { error: 'FORBIDDEN', message: 'Super Admin authorization required.' },
       403,
     );
@@ -69,12 +83,12 @@ Deno.serve(async (req: Request) => {
   try {
     payload = await req.json();
   } catch {
-    return jsonResponse({ error: 'INVALID_JSON', message: 'Invalid request body.' }, 400);
+    return jsonResponse(req, { error: 'INVALID_JSON', message: 'Invalid request body.' }, 400);
   }
 
   const targetUserId = (payload.userId ?? '').trim();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
-    return jsonResponse({ error: 'INVALID_USER_ID', message: 'Valid target userId UUID is required.' }, 400);
+    return jsonResponse(req, { error: 'INVALID_USER_ID', message: 'Valid target userId UUID is required.' }, 400);
   }
 
   const { data: updated, error: updateErr } = await supabaseAdmin.auth.admin.updateUserById(
@@ -84,6 +98,7 @@ Deno.serve(async (req: Request) => {
 
   if (updateErr || !updated?.user) {
     return jsonResponse(
+      req,
       { error: 'CONFIRM_FAILED', message: updateErr?.message ?? 'Unable to confirm user.' },
       400,
     );
@@ -99,7 +114,7 @@ Deno.serve(async (req: Request) => {
     },
   });
 
-  return jsonResponse({
+  return jsonResponse(req, {
     ok: true,
     userId: updated.user.id,
     email: updated.user.email,

@@ -10,7 +10,7 @@ import { useStudentDemo } from '../context/StudentDemoContext';
 
 export function StudentDemoGuard({ children }: { children: React.ReactNode }) {
   const { isDemoActive, enterDemoMode, profile } = useStudentDemo();
-  const { user, isLoading, hasRole, getHomeRoute, signOut } = useAuth();
+  const { user, isAccountActive, isLoading, hasRole, getHomeRoute, signOut } = useAuth();
   const { t, locale } = useI18n();
 
   if (isLoading) {
@@ -23,6 +23,32 @@ export function StudentDemoGuard({ children }: { children: React.ReactNode }) {
 
   // Real authenticated user check
   if (user) {
+    if (!isAccountActive) {
+      const isAr = locale === 'ar';
+      return (
+        <div className="container" style={{ paddingBlock: 64, maxWidth: 520 }}>
+          <Card className="auth-card">
+            <div className="auth-card__brand">
+              <ShieldAlert size={36} style={{ color: 'var(--error)' }} aria-hidden="true" />
+              <h1 className="text-h2">
+                {isAr ? 'تم تعليق وصول الحساب' : 'Account Suspended or Inactive'}
+              </h1>
+              <p className="text-body">
+                {isAr
+                  ? 'حسابك غير نشط حالياً. يرجى التواصل مع إدارة أكاديمية أثر.'
+                  : 'Your account is currently inactive or suspended. Please contact ATHAR ACADEMY administration.'}
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <Button variant="secondary" onClick={() => void signOut()}>
+                {isAr ? 'تسجيل الخروج' : 'Sign Out'}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
     if (hasRole('student')) {
       return <>{children}</>;
     }
@@ -107,19 +133,19 @@ export function StudentDemoGuard({ children }: { children: React.ReactNode }) {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <Link to="/login" className="ui-btn ui-btn--primary ui-btn--lg">
-                {t('auth.login.submitButton')}
-              </Link>
-              <Button variant="secondary" size="md" onClick={enterDemoMode}>
-                {t('student.guard.enterButton')}
-              </Button>
-              <Link to="/" className="ui-btn ui-btn--tertiary ui-btn--md">
-                {t('student.guard.backPublic')}
-              </Link>
+                <Link to="/login" className="ui-btn ui-btn--primary ui-btn--lg">
+                  {t('auth.login.submitButton')}
+                </Link>
+                <Button variant="secondary" size="md" onClick={enterDemoMode}>
+                  {t('student.guard.enterButton')}
+                </Button>
+                  <Link to="/" className="ui-btn ui-btn--tertiary ui-btn--md">
+                    {t('student.guard.backPublic')}
+                  </Link>
+                </div>
+              </Card>
             </div>
-          </Card>
+          </main>
         </div>
-      </main>
-    </div>
-  );
+        );
 }

@@ -10,7 +10,7 @@ import { useInstructorDemo } from '../context/InstructorDemoContext';
 
 export function InstructorDemoGuard({ children }: { children: React.ReactNode }) {
   const { isDemoActive, enterDemoMode, profile } = useInstructorDemo();
-  const { user, profile: authProfile, isLoading, hasRole, getHomeRoute, signOut } = useAuth();
+  const { user, isAccountActive, isLoading, hasRole, getHomeRoute, signOut } = useAuth();
   const { t, locale } = useI18n();
 
   if (isLoading) {
@@ -22,7 +22,7 @@ export function InstructorDemoGuard({ children }: { children: React.ReactNode })
   }
 
   if (user) {
-    if (authProfile && authProfile.account_status !== 'active') {
+    if (!isAccountActive) {
       const isAr = locale === 'ar';
       return (
         <div className="container" style={{ paddingBlock: 64, maxWidth: 520 }}>

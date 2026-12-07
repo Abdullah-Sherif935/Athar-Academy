@@ -79,24 +79,28 @@ export function InstructorSettingsPage() {
           </div>
         </div>
 
-        <Alert variant="info" title={t('common.demoBadge')}>
-          {t('instructor.settings.scopeNote')}
-        </Alert>
+        {import.meta.env.DEV ? (
+          <>
+            <Alert variant="info" title={t('common.demoBadge')}>
+              {t('instructor.settings.scopeNote')}
+            </Alert>
 
-        <div>
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => {
-              resetDemoData();
-              setResetDone(true);
-            }}
-          >
-            <RotateCcw size={15} aria-hidden="true" /> {t('instructor.settings.resetBtn')}
-          </Button>
-        </div>
+            <div>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  resetDemoData();
+                  setResetDone(true);
+                }}
+              >
+                <RotateCcw size={15} aria-hidden="true" /> {t('instructor.settings.resetBtn')}
+              </Button>
+            </div>
 
-        {resetDone ? <Alert variant="success" title={t('instructor.settings.resetSuccess')} /> : null}
+            {resetDone ? <Alert variant="success" title={t('instructor.settings.resetSuccess')} /> : null}
+          </>
+        ) : null}
       </Card>
     </div>
   );

@@ -14,10 +14,10 @@ export function AdminTopbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }
 
   const displayName = user
     ? (locale === 'ar' ? profile?.full_name_ar : profile?.full_name_en) ||
-      profile?.full_name_en ||
-      profile?.full_name_ar ||
-      user.email ||
-      t('admin.portalName')
+    profile?.full_name_en ||
+    profile?.full_name_ar ||
+    user.email ||
+    t('admin.portalName')
     : t('admin.guard.demoUserName');
   const displayInitials = user ? profile?.initials || 'SA' : 'SA';
 
@@ -62,28 +62,28 @@ export function AdminTopbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }
           aria-label={t('admin.nav.notifications')}
         >
           <Bell size={18} aria-hidden="true" />
-          {bellTotal > 0 ? (
-            <span
-              style={{
-                position: 'absolute',
-                insetBlockStart: -4,
-                insetInlineEnd: -4,
-                minWidth: 18,
-                height: 18,
-                paddingInline: 4,
-                borderRadius: '9999px',
-                background: 'var(--brand-orange)',
-                color: 'var(--text-on-brand)',
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {bellTotal}
-            </span>
-          ) : null}
+            { bellTotal > 0 ? (
+              <span
+                style={{
+                  position: 'absolute',
+                  insetBlockStart: -4,
+                  insetInlineEnd: -4,
+                  minWidth: 18,
+                  height: 18,
+                  paddingInline: 4,
+                  borderRadius: '9999px',
+                  background: 'var(--brand-orange)',
+                  color: 'var(--text-on-brand)',
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {bellTotal}
+              </span>
+            ) : null}
         </Link>
         <Link to="/admin/settings" className="student-avatar-pill">
           <span className="student-avatar-pill__circle" aria-hidden="true">

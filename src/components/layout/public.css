@@ -10,13 +10,13 @@
 }
 
 .site-nav__link--active {
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
   background-color: var(--brand-blue-soft);
   font-weight: 600;
 }
 
 .mobile-drawer__link--active {
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
   background-color: var(--brand-blue-soft);
 }
 
@@ -73,7 +73,7 @@
 }
 
 .breadcrumb a {
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
   font-weight: 500;
 }
 
@@ -125,14 +125,14 @@
 }
 
 .card-title-link:hover {
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
 }
 
 .card-inline-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -348,6 +348,11 @@
   font-size: 0.9375rem;
 }
 
+.search-bar__input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.78;
+}
+
 .search-bar__input:focus {
   outline: none;
   border-color: var(--brand-blue);
@@ -429,7 +434,7 @@
 }
 
 .benefit-list__icon {
-  color: var(--brand-teal);
+  color: var(--brand-teal-text);
   flex-shrink: 0;
   margin-block-start: 3px;
 }
@@ -632,10 +637,10 @@
 
 .password-toggle {
   position: absolute;
-  inset-block-start: 33px;
-  inset-inline-end: 10px;
-  width: 34px;
-  height: 34px;
+  inset-block-start: 28px;
+  inset-inline-end: 2px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -658,6 +663,10 @@
   justify-content: space-between;
   gap: 10px;
   font-size: 0.875rem;
+}
+
+.auth-row .ui-btn--tertiary {
+  min-height: 44px !important;
 }
 
 .checkbox-label {
@@ -685,7 +694,7 @@
 }
 
 .auth-footer-text a {
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
   font-weight: 600;
 }
 

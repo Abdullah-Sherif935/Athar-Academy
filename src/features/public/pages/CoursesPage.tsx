@@ -72,7 +72,6 @@ export function CoursesPage() {
             </nav>
             <div className="section-header__meta">
               <Badge variant="brand">{t('coursesPage.eyebrow')}</Badge>
-              <Badge variant="orange">{t('common.demoBadge')}</Badge>
             </div>
             <h1 className="text-display">{t('coursesPage.title')}</h1>
             <p className="hero__subtitle">{t('coursesPage.description')}</p>
@@ -88,6 +87,7 @@ export function CoursesPage() {
                 {t('coursesPage.searchPlaceholder')}
               </label>
               <SearchBar
+                id="courses-search-label"
                 value={query}
                 onChange={setQuery}
                 placeholder={t('coursesPage.searchPlaceholder')}

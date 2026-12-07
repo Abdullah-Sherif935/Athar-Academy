@@ -225,7 +225,8 @@ export interface InstructorDemoContextValue {
 const InstructorDemoContext = createContext<InstructorDemoContextValue | null>(null);
 
 export function InstructorDemoProvider({ children }: { children: ReactNode }) {
-  const { user, profile: authProfile } = useAuth();
+  const { user, profile: authProfile, hasRole } = useAuth();
+  const isInstructorUser = Boolean(user && hasRole('instructor'));
   const platform = usePlatformDemo();
 
   const [isDemoActive, setIsDemoActive] = useState<boolean>(readInitialActive);
@@ -252,10 +253,8 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
   const [notificationPrefs, setNotificationPrefs] =
     useState<InstructorNotificationPreferences>(INITIAL_INSTRUCTOR_PREFS);
 
-  const { refreshLiveCatalog } = platform;
-
   const refreshCommunicationHub = useCallback(async () => {
-    if (!user) {
+    if (!isInstructorUser) {
       setCommunities([]);
       setMessagingContacts([]);
       return;
@@ -302,10 +301,10 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
         })),
       );
     }
-  }, [user]);
+  }, [isInstructorUser]);
 
   const refreshCertificates = useCallback(async () => {
-    if (!user) {
+    if (!isInstructorUser) {
       setCourseCertificates([]);
       return;
     }
@@ -313,7 +312,7 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
     if (!res.error) {
       setCourseCertificates(res.certificates);
     }
-  }, [user]);
+  }, [isInstructorUser]);
 
   const reviewCourseCertificate = useCallback(
     async (input: ReviewCertificateInput): Promise<{ ok: boolean; error?: string }> => {
@@ -329,14 +328,27 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
   // Hydrate real instructor profile, assigned courses, and communication hub from Supabase
   const refreshInstructorData = useCallback(async () => {
     if (!user) {
+      setProfile(INITIAL_INSTRUCTOR_PROFILE);
       setRealAssignedSlugs(null);
       setRealCanConfirmPaymentSlugs(null);
+      setCommunities([]);
+      setMessagingContacts([]);
+      setCourseCertificates([]);
+      if (!import.meta.env.DEV) {
+        setPosts([]);
+        setAnnouncements([]);
+        setConversations([]);
+      }
+      return;
+    }
+    if (!isInstructorUser) {
+      setRealAssignedSlugs([]);
+      setRealCanConfirmPaymentSlugs([]);
       setCourseCertificates([]);
       return;
     }
     const [res] = await Promise.all([
       fetchOwnInstructorPortalData(user.id),
-      refreshLiveCatalog(),
       refreshCommunicationHub(),
       refreshCertificates(),
     ]);
@@ -349,12 +361,18 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
         slug: ip.slug,
         fullName: ip.fullName,
         initials: ip.initials,
+        email: ip.email || authProfile?.email || user.email || '',
         title: ip.title,
         biography: ip.biography,
         expertise: ip.expertise,
       }));
+    } else if (authProfile) {
+      setProfile((prev) => ({
+        ...prev,
+        email: authProfile.email || user.email || '',
+      }));
     }
-  }, [refreshCertificates, refreshCommunicationHub, refreshLiveCatalog, user]);
+  }, [authProfile, isInstructorUser, refreshCertificates, refreshCommunicationHub, user]);
 
   useEffect(() => {
     void refreshInstructorData();

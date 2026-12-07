@@ -3,6 +3,7 @@ import { useAuth } from '../../../app/providers/AuthProvider';
 import { useI18n } from '../../../app/providers/I18nProvider';
 import { Alert, Badge, Button, Card, Input, Textarea } from '../../../components/ui';
 import { StudentPageHeader } from '../../student/components/StudentPageHeader';
+import { sanitizeExternalUrl } from '../../../utils/safeUrl';
 import { useInstructorDemo } from '../context/InstructorDemoContext';
 
 export function InstructorOwnProfilePage() {
@@ -14,6 +15,7 @@ export function InstructorOwnProfilePage() {
   const [title, setTitle] = useState(profile.title[locale]);
   const [bio, setBio] = useState(profile.biography[locale]);
   const [website, setWebsite] = useState(profile.website ?? '');
+  const [websiteError, setWebsiteError] = useState<string | undefined>(undefined);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -21,15 +23,34 @@ export function InstructorOwnProfilePage() {
     setTitle(profile.title[locale]);
     setBio(profile.biography[locale]);
     setWebsite(profile.website ?? '');
+    setWebsiteError(undefined);
   }, [locale, profile]);
 
   const handleSave = (event: FormEvent) => {
     event.preventDefault();
+    const trimmedWebsite = website.trim();
+    let sanitizedWebsite: string | undefined;
+
+    if (trimmedWebsite) {
+      const safe = sanitizeExternalUrl(trimmedWebsite);
+      if (!safe) {
+        setWebsiteError(
+          locale === 'ar'
+            ? 'يرجى إدخال رابط صحيح يبدأ بـ http:// أو https://'
+            : 'Please enter a valid URL starting with http:// or https://',
+        );
+        setSaved(false);
+        return;
+      }
+      sanitizedWebsite = safe;
+    }
+
+    setWebsiteError(undefined);
     updateProfile({
       fullName: { ...profile.fullName, [locale]: fullName.trim() || profile.fullName[locale] },
       title: { ...profile.title, [locale]: title.trim() || profile.title[locale] },
       biography: { ...profile.biography, [locale]: bio.trim() || profile.biography[locale] },
-      website: website.trim() || undefined,
+      website: sanitizedWebsite,
     });
     setSaved(true);
   };
@@ -89,8 +110,10 @@ export function InstructorOwnProfilePage() {
               label={t('instructor.profile.websiteLabel')}
               value={website}
               dir="ltr"
+              error={websiteError}
               onChange={(e) => {
                 setWebsite(e.target.value);
+                if (websiteError) setWebsiteError(undefined);
                 setSaved(false);
               }}
             />

@@ -53,56 +53,182 @@ const COMMUNITY_ALLOWED_MIME = new Set([
 ]);
 const COMMUNITY_MAX_BYTES = 10 * 1024 * 1024;
 
-/**
- * Fetches live public/authorized catalog data from Supabase PostgreSQL.
- * Returns null if Supabase is not configured or query fails.
- */
-export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
-  if (!supabase) return null;
+interface RawCatalogDisciplineRow {
+  id: string;
+  slug: string;
+  name_ar: string;
+  name_en: string;
+  short_description_ar?: string | null;
+  short_description_en?: string | null;
+  overview_ar?: string | null;
+  overview_en?: string | null;
+  highlights?: unknown;
+  icon_name?: string | null;
+  accent?: string | null;
+  featured?: boolean | null;
+  is_active?: boolean | null;
+}
 
-  const [discRes, courseRes, modRes, lesRes, payRes, resRes, ciRes, ipRes] = await Promise.all([
-    supabase.from('disciplines').select('*').order('created_at', { ascending: true }),
-    supabase.from('courses').select('*').order('created_at', { ascending: false }),
-    supabase.from('course_modules').select('*').order('sort_order', { ascending: true }),
-    supabase.from('lessons').select('*').order('sort_order', { ascending: true }),
-    supabase.from('course_payment_settings').select('*'),
-    supabase.from('lesson_resources').select('*').order('created_at', { ascending: true }),
-    supabase.from('course_instructors').select('course_id, instructor_id, role, can_confirm_payments'),
-    supabase
-      .from('instructor_profiles')
-      .select(
-        'user_id, slug, title_ar, title_en, short_bio_ar, short_bio_en, biography_ar, biography_en, expertise, accent, created_at, profiles:user_id (id, full_name_ar, full_name_en, initials, account_status)',
-      ),
-  ]);
+interface RawCatalogCourseRow {
+  id: string;
+  slug: string;
+  code: string;
+  discipline_id: string;
+  title_ar: string;
+  title_en: string;
+  short_description_ar?: string | null;
+  short_description_en?: string | null;
+  full_description_ar?: string | null;
+  full_description_en?: string | null;
+  level?: string | null;
+  duration_ar?: string | null;
+  duration_en?: string | null;
+  language?: string | null;
+  thumbnail_url?: string | null;
+  accent?: string | null;
+  featured?: boolean | null;
+  status?: string | null;
+  is_suspended?: boolean | null;
+  what_you_will_learn?: unknown;
+  objectives?: unknown;
+  requirements?: unknown;
+  target_audience?: unknown;
+}
 
-  if (discRes.error || courseRes.error || !discRes.data || !courseRes.data) {
-    return null;
-  }
+interface RawCatalogModuleRow {
+  id: string;
+  course_id: string;
+  title_ar: string;
+  title_en: string;
+  description_ar?: string | null;
+  description_en?: string | null;
+}
 
+interface RawCatalogLessonRow {
+  id: string;
+  module_id: string;
+  title_ar: string;
+  title_en: string;
+  short_description_ar?: string | null;
+  short_description_en?: string | null;
+  description_ar?: string | null;
+  description_en?: string | null;
+  duration_minutes?: number | null;
+  duration_seconds?: number | null;
+  lesson_type?: string | null;
+  video_provider?: string | null;
+  video_url?: string | null;
+  video_source_id?: string | null;
+  video_ref?: string | null;
+  poster_url?: string | null;
+  materials_note_ar?: string | null;
+  materials_note_en?: string | null;
+  is_preview?: boolean | null;
+  status?: string | null;
+  is_hidden_by_admin?: boolean | null;
+  is_video_hidden_by_admin?: boolean | null;
+  admin_moderation_status?: string | null;
+  admin_moderation_reason?: string | null;
+  rejection_reason?: string | null;
+}
+
+interface DbPaymentSettingsRow {
+  course_id: string;
+  is_free?: boolean | null;
+  price_amount?: number | null;
+  currency?: string | null;
+  payment_methods?: string[] | null;
+  payment_instructions_ar?: string | null;
+  payment_instructions_en?: string | null;
+  enrollment_open?: boolean | null;
+}
+
+interface RawCatalogResourceRow {
+  id: string;
+  lesson_id: string;
+  title_ar?: string | null;
+  title_en?: string | null;
+  description_ar?: string | null;
+  description_en?: string | null;
+  resource_type?: string | null;
+  external_url?: string | null;
+  storage_path?: string | null;
+  file_name?: string | null;
+  is_hidden_by_admin?: boolean | null;
+}
+
+interface RawCourseInstructorRow {
+  course_id: string;
+  instructor_id: string;
+  role?: string | null;
+  can_confirm_payments?: boolean | null;
+}
+
+interface RawCatalogInstructorRow {
+  user_id: string;
+  slug: string;
+  full_name_ar?: string | null;
+  full_name_en?: string | null;
+  initials?: string | null;
+  account_status?: string | null;
+  title_ar?: string | null;
+  title_en?: string | null;
+  short_bio_ar?: string | null;
+  short_bio_en?: string | null;
+  biography_ar?: string | null;
+  biography_en?: string | null;
+  expertise?: unknown;
+  accent?: string | null;
+  profiles?:
+    | {
+        id?: string;
+        full_name_ar?: string | null;
+        full_name_en?: string | null;
+        initials?: string | null;
+        account_status?: string | null;
+      }
+    | Array<{
+        id?: string;
+        full_name_ar?: string | null;
+        full_name_en?: string | null;
+        initials?: string | null;
+        account_status?: string | null;
+      }>
+    | null;
+}
+
+function mapCatalogSnapshot(raw: {
+  disciplines: RawCatalogDisciplineRow[];
+  courses: RawCatalogCourseRow[];
+  modules: RawCatalogModuleRow[];
+  lessons: RawCatalogLessonRow[];
+  paymentSettings: DbPaymentSettingsRow[];
+  lessonResources: RawCatalogResourceRow[];
+  courseInstructors: RawCourseInstructorRow[];
+  instructors: RawCatalogInstructorRow[];
+}): LiveCatalogSnapshot {
   const instructorSlugById: Record<string, string> = {};
-  const instructors: PlatformInstructor[] = (ipRes.data ?? []).map((ip) => {
-    const prof = (Array.isArray(ip.profiles) ? ip.profiles[0] : ip.profiles) as {
-      id?: string;
-      full_name_ar?: string;
-      full_name_en?: string;
-      initials?: string;
-      account_status?: string;
-    } | null;
+  const instructors: PlatformInstructor[] = raw.instructors.map((ip) => {
+    const prof = Array.isArray(ip.profiles) ? ip.profiles[0] : ip.profiles;
     instructorSlugById[ip.user_id] = ip.slug;
-    const nameAr = prof?.full_name_ar || prof?.full_name_en || ip.slug;
-    const nameEn = prof?.full_name_en || prof?.full_name_ar || ip.slug;
+    const rawNameAr = ip.full_name_ar ?? prof?.full_name_ar ?? null;
+    const rawNameEn = ip.full_name_en ?? prof?.full_name_en ?? null;
+    const nameAr = rawNameAr || rawNameEn || ip.slug;
+    const nameEn = rawNameEn || rawNameAr || ip.slug;
+    const initials = ip.initials || prof?.initials || 'IN';
+    const accountStatus = ip.account_status ?? prof?.account_status ?? 'active';
     const expertiseArr = Array.isArray(ip.expertise)
       ? ip.expertise.map((item: unknown) =>
-        typeof item === 'string'
-          ? { ar: item, en: item }
-          : (item as { ar: string; en: string }),
-      )
+          typeof item === 'string'
+            ? { ar: item, en: item }
+            : (item as { ar: string; en: string }),
+        )
       : [];
     return {
       slug: ip.slug,
       name: { ar: nameAr, en: nameEn },
       title: { ar: ip.title_ar ?? '', en: ip.title_en ?? '' },
-      initials: prof?.initials || 'IN',
+      initials,
       email: '',
       accent: (ip.accent as PlatformInstructor['accent']) ?? 'teal',
       shortBio: { ar: ip.short_bio_ar ?? '', en: ip.short_bio_en ?? '' },
@@ -110,7 +236,7 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
       expertise: expertiseArr,
       experience: [],
       disciplineSlugs: [],
-      status: prof?.account_status === 'suspended' ? 'inactive' : 'active',
+      status: accountStatus === 'suspended' ? 'inactive' : 'active',
       joinedDate: { ar: 'مسجّل', en: 'Active' },
     };
   });
@@ -119,7 +245,7 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
     string,
     { slugs: string[]; leadSlug?: string; managerSlugs: string[] }
   >();
-  (ciRes.data ?? []).forEach((ci) => {
+  raw.courseInstructors.forEach((ci) => {
     const slug = instructorSlugById[ci.instructor_id];
     if (!slug) return;
     const entry = instructorsByCourseId.get(ci.course_id) ?? {
@@ -138,41 +264,32 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
   const disciplineIdBySlug: Record<string, string> = {};
   const disciplineSlugById: Record<string, string> = {};
 
-  const disciplines: PlatformDiscipline[] = discRes.data.map((d) => {
+  const disciplines: PlatformDiscipline[] = raw.disciplines.map((d) => {
     disciplineIdBySlug[d.slug] = d.id;
     disciplineSlugById[d.id] = d.slug;
+    const shortAr = d.short_description_ar ?? '';
+    const shortEn = d.short_description_en ?? '';
     return {
       slug: d.slug,
       name: { ar: d.name_ar, en: d.name_en },
-      shortDescription: { ar: d.short_description_ar, en: d.short_description_en },
+      shortDescription: { ar: shortAr, en: shortEn },
       overview: {
-        ar: d.overview_ar || d.short_description_ar,
-        en: d.overview_en || d.short_description_en,
+        ar: d.overview_ar || shortAr,
+        en: d.overview_en || shortEn,
       },
       highlights: Array.isArray(d.highlights) ? d.highlights : [],
-      iconName: d.icon_name ?? 'compass',
-      accent: d.accent ?? 'blue',
+      iconName: (d.icon_name as PlatformDiscipline['iconName']) ?? 'compass',
+      accent: (d.accent as PlatformDiscipline['accent']) ?? 'blue',
       featured: Boolean(d.featured),
       isActive: Boolean(d.is_active),
     };
   });
 
-  interface DbPaymentSettingsRow {
-    course_id: string;
-    is_free?: boolean;
-    price_amount?: number;
-    currency?: string;
-    payment_methods?: string[];
-    payment_instructions_ar?: string;
-    payment_instructions_en?: string;
-    enrollment_open?: boolean;
-  }
-
   const payByCourseId = new Map<string, DbPaymentSettingsRow>();
-  ((payRes.data ?? []) as DbPaymentSettingsRow[]).forEach((p) => payByCourseId.set(p.course_id, p));
+  raw.paymentSettings.forEach((p) => payByCourseId.set(p.course_id, p));
 
   const resourcesByLessonId = new Map<string, LessonResourceItem[]>();
-  (resRes.data ?? []).forEach((r) => {
+  raw.lessonResources.forEach((r) => {
     const arr = resourcesByLessonId.get(r.lesson_id) ?? [];
     arr.push({
       id: r.id,
@@ -187,7 +304,7 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
   });
 
   const lessonsByModId = new Map<string, PlatformLesson[]>();
-  (lesRes.data ?? []).forEach((l) => {
+  raw.lessons.forEach((l) => {
     const arr = lessonsByModId.get(l.module_id) ?? [];
     arr.push({
       id: l.id,
@@ -200,7 +317,7 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
           ? l.duration_seconds
           : (l.duration_minutes ?? 15) * 60,
       lessonType: (l.lesson_type as LessonType) ?? 'video',
-      videoProvider: l.video_provider ?? 'youtube_unlisted',
+      videoProvider: (l.video_provider as PlatformLesson['videoProvider']) ?? 'youtube_unlisted',
       videoUrl: l.video_url ?? undefined,
       videoSourceId: l.video_source_id ?? '',
       videoRef: l.video_ref ?? l.video_source_id ?? l.video_url ?? undefined,
@@ -209,10 +326,11 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
       resources: [],
       lessonResources: resourcesByLessonId.get(l.id) ?? [],
       isPreview: Boolean(l.is_preview),
-      status: l.status === 'approved' ? 'published' : l.status,
+      status: (l.status === 'approved' ? 'published' : l.status) as PlatformLesson['status'],
       isHiddenByAdmin: Boolean(l.is_hidden_by_admin),
       isVideoHiddenByAdmin: Boolean(l.is_video_hidden_by_admin),
-      adminModerationStatus: l.admin_moderation_status ?? 'none',
+      adminModerationStatus:
+        (l.admin_moderation_status as PlatformLesson['adminModerationStatus']) ?? 'none',
       adminModerationReason: l.admin_moderation_reason ?? null,
       rejectionReason: l.rejection_reason
         ? { ar: l.rejection_reason, en: l.rejection_reason }
@@ -222,7 +340,7 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
   });
 
   const modsByCourseId = new Map<string, PlatformModule[]>();
-  (modRes.data ?? []).forEach((m) => {
+  raw.modules.forEach((m) => {
     const arr = modsByCourseId.get(m.course_id) ?? [];
     arr.push({
       id: m.id,
@@ -239,7 +357,7 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
   const courseIdBySlug: Record<string, string> = {};
   const courseSlugById: Record<string, string> = {};
 
-  const courses: PlatformCourse[] = courseRes.data.map((c) => {
+  const courses: PlatformCourse[] = raw.courses.map((c) => {
     courseIdBySlug[c.slug] = c.id;
     courseSlugById[c.id] = c.slug;
     const pay = payByCourseId.get(c.id);
@@ -275,9 +393,9 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
       },
       level: (c.level as CourseLevel) ?? 'beginner',
       duration: { ar: c.duration_ar ?? '', en: c.duration_en ?? '' },
-      language: c.language ?? 'bilingual',
+      language: (c.language as PlatformCourse['language']) ?? 'bilingual',
       thumbnailUrl: c.thumbnail_url ?? undefined,
-      accent: c.accent ?? 'blue',
+      accent: (c.accent as PlatformCourse['accent']) ?? 'blue',
       featured: Boolean(c.featured),
       status:
         c.status === 'published'
@@ -311,6 +429,94 @@ export async function fetchLiveCatalog(): Promise<LiveCatalogSnapshot | null> {
     disciplineIdBySlug,
     instructorSlugById,
   };
+}
+
+function isRpcNotFoundError(error: { code?: string; message?: string; status?: number } | null): boolean {
+  if (!error) return false;
+  const code = String(error.code ?? '');
+  const msg = String(error.message ?? '').toLowerCase();
+  return (
+    code === 'PGRST202' ||
+    code === '42883' ||
+    error.status === 404 ||
+    msg.includes('could not find the function') ||
+    msg.includes('does not exist')
+  );
+}
+
+/**
+ * Fetches live public/authorized catalog data from Supabase PostgreSQL.
+ * - For guests (`authenticated = false`), calls `rpc_get_public_catalog()` as a single-request
+ *   fast path (replacing 8 PostgREST GETs + 8 CORS OPTIONS), falling back to multi-table reads
+ *   only if the RPC is not yet deployed (404 / function-not-found).
+ * - For authenticated users (`authenticated = true`), reads RLS-authorized tables so enrolled
+ *   students see unmasked lesson video URLs & resources and instructors/admins see draft/pending courses.
+ * Returns null if Supabase is not configured or query fails.
+ */
+export async function fetchLiveCatalog(options?: {
+  authenticated?: boolean;
+}): Promise<LiveCatalogSnapshot | null> {
+  if (!supabase) return null;
+
+  const isAuthenticated = Boolean(options?.authenticated);
+
+  if (!isAuthenticated) {
+    const rpcRes = await supabase.rpc('rpc_get_public_catalog');
+    if (!rpcRes.error && rpcRes.data && typeof rpcRes.data === 'object') {
+      const payload = rpcRes.data as {
+        disciplines?: RawCatalogDisciplineRow[];
+        courses?: RawCatalogCourseRow[];
+        modules?: RawCatalogModuleRow[];
+        lessons?: RawCatalogLessonRow[];
+        payment_settings?: DbPaymentSettingsRow[];
+        course_instructors?: RawCourseInstructorRow[];
+        instructors?: RawCatalogInstructorRow[];
+      };
+      return mapCatalogSnapshot({
+        disciplines: payload.disciplines ?? [],
+        courses: payload.courses ?? [],
+        modules: payload.modules ?? [],
+        lessons: payload.lessons ?? [],
+        paymentSettings: payload.payment_settings ?? [],
+        lessonResources: [],
+        courseInstructors: payload.course_instructors ?? [],
+        instructors: payload.instructors ?? [],
+      });
+    }
+    if (rpcRes.error && !isRpcNotFoundError(rpcRes.error as { code?: string; message?: string; status?: number })) {
+      return null;
+    }
+  }
+
+  const [discRes, courseRes, modRes, lesRes, payRes, resRes, ciRes, ipRes] = await Promise.all([
+    supabase.from('disciplines').select('*').order('created_at', { ascending: true }),
+    supabase.from('courses').select('*').order('created_at', { ascending: false }),
+    supabase.from('course_modules').select('*').order('sort_order', { ascending: true }),
+    supabase.from('lessons').select('*').order('sort_order', { ascending: true }),
+    supabase.from('course_payment_settings').select('*'),
+    supabase.from('lesson_resources').select('*').order('created_at', { ascending: true }),
+    supabase.from('course_instructors').select('course_id, instructor_id, role, can_confirm_payments'),
+    supabase
+      .from('instructor_profiles')
+      .select(
+        'user_id, slug, title_ar, title_en, short_bio_ar, short_bio_en, biography_ar, biography_en, expertise, accent, created_at, profiles:user_id (id, full_name_ar, full_name_en, initials, account_status)',
+      ),
+  ]);
+
+  if (discRes.error || courseRes.error || !discRes.data || !courseRes.data) {
+    return null;
+  }
+
+  return mapCatalogSnapshot({
+    disciplines: discRes.data as RawCatalogDisciplineRow[],
+    courses: courseRes.data as RawCatalogCourseRow[],
+    modules: (modRes.data ?? []) as RawCatalogModuleRow[],
+    lessons: (lesRes.data ?? []) as RawCatalogLessonRow[],
+    paymentSettings: (payRes.data ?? []) as DbPaymentSettingsRow[],
+    lessonResources: (resRes.data ?? []) as RawCatalogResourceRow[],
+    courseInstructors: (ciRes.data ?? []) as RawCourseInstructorRow[],
+    instructors: (ipRes.data ?? []) as RawCatalogInstructorRow[],
+  });
 }
 
 // ============================================================================

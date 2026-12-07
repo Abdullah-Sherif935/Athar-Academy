@@ -1,5 +1,5 @@
-import primaryLogo from '../../logo and prand/Athar Academy_ Learn, Grow, Impact.png';
-import appIcon from '../../logo and prand/Athar Academy Icon Logo.png';
+import primaryLogo from '../assets/athar-logo-horizontal.png';
+import appIcon from '../assets/athar-logo-icon.png';
 
 export const BRAND_CONFIG = {
   name: {
@@ -22,5 +22,5 @@ export const BRAND_CONFIG = {
     en: 'ATHAR ACADEMY logo',
     ar: 'شعار أكاديمية أثر',
   },
-  supportEmail: 'support@atharacademy.example',
+  supportEmail: 'support@athar.eng-abdullah.work',
 } as const;

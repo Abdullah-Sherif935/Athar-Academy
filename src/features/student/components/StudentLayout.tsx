@@ -18,6 +18,22 @@ export function StudentLayout() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [pathname]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [mobileOpen]);
+
   return (
     <StudentDemoGuard>
       <div className="student-shell">
@@ -37,14 +53,22 @@ export function StudentLayout() {
               if (event.target === event.currentTarget) setMobileOpen(false);
             }}
           >
-            <aside className="student-drawer-panel">
+            <aside
+              className="student-drawer-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t('a11y.primaryNav')}
+            >
               <StudentSidebar showClose onNavigate={() => setMobileOpen(false)} />
             </aside>
           </div>
         ) : null}
 
         <div className="student-main-col">
-          <StudentTopbar onOpenMobileNav={() => setMobileOpen(true)} />
+          <StudentTopbar
+            isMobileNavOpen={mobileOpen}
+            onOpenMobileNav={() => setMobileOpen(true)}
+          />
           <DemoModeBanner />
           <main id="student-main-content" className="student-content">
             {isHydratingLiveData ? (

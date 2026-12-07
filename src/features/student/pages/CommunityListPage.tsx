@@ -46,8 +46,8 @@ export function CommunityListPage() {
               : 'Communities for your enrolled courses will appear here once created by your instructor.'
           }
           action={
-            <Link to="/student/explore" className="ui-btn ui-btn--primary ui-btn--md">
-              {t('student.nav.explore')}
+            <Link to="/student/explore-courses" className="ui-btn ui-btn--primary ui-btn--md">
+              {t('student.nav.exploreCourses')}
             </Link>
           }
         />
@@ -97,7 +97,7 @@ export function CommunityListPage() {
 
                 <div>
                   <h2 className="text-h3">{community.title[locale]}</h2>
-                  <div className="text-caption" style={{ color: 'var(--brand-blue)', marginBlockStart: 2 }}>
+                  <div className="text-caption" style={{ color: 'var(--brand-blue-text)', marginBlockStart: 2 }}>
                     {course.title[locale]}
                   </div>
                 </div>

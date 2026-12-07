@@ -1,6 +1,7 @@
 import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import { getHomeRouteForRole, useAuth } from '../../app/providers/AuthProvider';
 import { useI18n } from '../../app/providers/I18nProvider';
 import { BrandLogo } from '../brand/BrandLogo';
 import { LanguageSwitcher } from '../brand/LanguageSwitcher';
@@ -16,7 +17,9 @@ const NAV_ITEMS = [
 
 export function PublicNavbar() {
   const { t } = useI18n();
+  const { user, primaryRole } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const portalRoute = getHomeRouteForRole(primaryRole);
 
   return (
     <header className="site-header">
@@ -43,12 +46,20 @@ export function PublicNavbar() {
         <div className="site-header__actions">
           <LanguageSwitcher />
           <ThemeSwitcher />
-          <Link to="/login" className="ui-btn ui-btn--secondary ui-btn--sm">
-            {t('nav.login')}
-          </Link>
-          <Link to="/register" className="ui-btn ui-btn--primary ui-btn--sm">
-            {t('nav.register')}
-          </Link>
+          {user ? (
+            <Link to={portalRoute} className="ui-btn ui-btn--primary ui-btn--sm">
+              {t('nav.myPortal')}
+            </Link>
+          ) : (
+            <>
+              <Link to="/login" className="ui-btn ui-btn--secondary ui-btn--sm">
+                {t('nav.login')}
+              </Link>
+              <Link to="/register" className="ui-btn ui-btn--primary ui-btn--sm">
+                {t('nav.register')}
+              </Link>
+            </>
+          )}
         </div>
 
         <div className="site-header__mobile-controls">
@@ -84,21 +95,36 @@ export function PublicNavbar() {
               ))}
             </nav>
 
-            <div className="mobile-drawer__auth">
-              <Link
-                to="/login"
-                className="ui-btn ui-btn--secondary ui-btn--md"
-                onClick={() => setMenuOpen(false)}
-              >
-                {t('nav.login')}
-              </Link>
-              <Link
-                to="/register"
-                className="ui-btn ui-btn--primary ui-btn--md"
-                onClick={() => setMenuOpen(false)}
-              >
-                {t('nav.register')}
-              </Link>
+            <div
+              className="mobile-drawer__auth"
+              style={user ? { gridTemplateColumns: '1fr' } : undefined}
+            >
+              {user ? (
+                <Link
+                  to={portalRoute}
+                  className="ui-btn ui-btn--primary ui-btn--md"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {t('nav.myPortal')}
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="ui-btn ui-btn--secondary ui-btn--md"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {t('nav.login')}
+                  </Link>
+                  <Link
+                    to="/register"
+                    className="ui-btn ui-btn--primary ui-btn--md"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {t('nav.register')}
+                  </Link>
+                </>
+              )}
             </div>
 
             <div className="mobile-drawer__controls">

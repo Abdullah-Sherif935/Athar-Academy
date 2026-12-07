@@ -33,8 +33,8 @@ export function DisciplineDetailsPage() {
     () =>
       discipline
         ? platformCourses.filter(
-            (c) => c.disciplineSlug === discipline.slug && c.status === 'published',
-          )
+          (c) => c.disciplineSlug === discipline.slug && c.status === 'published',
+        )
         : [],
     [discipline, platformCourses],
   );

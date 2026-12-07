@@ -25,10 +25,18 @@
 }
 
 .brand-logo--on-dark {
-  background-color: var(--text-on-brand);
-  padding-block: 4px;
-  padding-inline: 10px;
-  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, rgba(248, 250, 252, 0.94), rgba(226, 232, 240, 0.9));
+  padding-block: 5px;
+  padding-inline: 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 2px 12px rgba(2, 6, 23, 0.35), 0 0 16px rgba(96, 165, 250, 0.14);
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.brand-logo--on-dark:hover {
+  border-color: rgba(148, 163, 184, 0.52);
+  box-shadow: 0 4px 16px rgba(2, 6, 23, 0.42), 0 0 20px rgba(96, 165, 250, 0.22);
 }
 
 .brand-logo--icon.brand-logo--sm {
@@ -105,7 +113,7 @@
 
 .theme-switcher__btn--active {
   background: var(--surface);
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
   box-shadow: var(--shadow-sm);
   font-weight: 600;
 }
@@ -178,7 +186,7 @@
 
 .ui-btn--tertiary {
   background-color: transparent;
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
 }
 
 .ui-btn--tertiary:hover:not(:disabled) {
@@ -186,7 +194,7 @@
 }
 
 .ui-btn--destructive {
-  background-color: var(--error);
+  background-color: var(--btn-destructive-bg);
   color: var(--text-on-brand);
 }
 
@@ -251,12 +259,12 @@
 
 .ui-badge--brand {
   background: var(--brand-blue-soft);
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
 }
 
 .ui-badge--teal {
   background: var(--brand-teal-soft);
-  color: var(--brand-teal);
+  color: var(--brand-teal-text);
 }
 
 .ui-badge--orange {
@@ -309,6 +317,11 @@
   color: var(--text-primary);
   font-size: 0.9375rem;
   transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.ui-field__control::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.78;
 }
 
 .ui-field__control:focus {
@@ -435,7 +448,7 @@
   border-radius: var(--radius-full);
   background: var(--surface);
   border: 1px solid var(--border);
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;

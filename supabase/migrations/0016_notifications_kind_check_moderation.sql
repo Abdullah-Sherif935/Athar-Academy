@@ -21,3 +21,4 @@ ALTER TABLE public.notifications
       'moderation'
     )
   );
+

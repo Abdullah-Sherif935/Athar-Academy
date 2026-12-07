@@ -11,10 +11,11 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { useI18n } from '../../../app/providers/I18nProvider';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import {
   CourseCard,
   DisciplineCard,
@@ -36,11 +37,34 @@ import { en } from '../../../i18n/dictionaries/en';
 export function HomePage() {
   const { locale, t } = useI18n();
   const { user } = useAuth();
+  const {
+    courses: platformCourses,
+    disciplines: platformDisciplines,
+    instructors: platformInstructors,
+  } = usePlatformDemo();
   const [openFaqId, setOpenFaqId] = useState<string | null>(MOCK_FAQS[0]?.id ?? null);
 
-  const featuredDisciplines = MOCK_DISCIPLINES.filter((d) => d.featured);
-  const featuredCourses = MOCK_COURSES.filter((c) => c.featured);
-  const featuredInstructors = MOCK_INSTRUCTORS.filter((i) => i.featured);
+  const featuredDisciplines = useMemo(() => {
+    const active = platformDisciplines.filter((d) => d.isActive);
+    if (active.length === 0) return MOCK_DISCIPLINES.filter((d) => d.featured);
+    const featured = active.filter((d) => d.featured);
+    return (featured.length > 0 ? featured : active).slice(0, 4);
+  }, [platformDisciplines]);
+
+  const featuredCourses = useMemo(() => {
+    const published = platformCourses.filter((c) => c.status === 'published');
+    if (published.length === 0) return MOCK_COURSES.filter((c) => c.featured);
+    const featured = published.filter((c) => c.featured);
+    return (featured.length > 0 ? featured : published).slice(0, 4);
+  }, [platformCourses]);
+
+  const featuredInstructors = useMemo(() => {
+    const active = platformInstructors.filter((i) => i.status === 'active');
+    if (active.length === 0) return MOCK_INSTRUCTORS.filter((i) => i.featured);
+    const featured = active.filter((i) => i.featured);
+    return (featured.length > 0 ? featured : active).slice(0, 4);
+  }, [platformInstructors]);
+
   const benefitsDict = locale === 'ar' ? ar.home.benefits : en.home.benefits;
 
   return (
@@ -104,7 +128,6 @@ export function HomePage() {
         <div className="container">
           <SectionHeading
             eyebrow={t('home.featuredDisciplines.eyebrow')}
-            demoBadge={t('common.demoBadge')}
             title={t('home.featuredDisciplines.title')}
             description={t('home.featuredDisciplines.description')}
             action={
@@ -127,7 +150,6 @@ export function HomePage() {
           <SectionHeading
             eyebrow={t('home.featuredCourses.eyebrow')}
             eyebrowVariant="teal"
-            demoBadge={t('common.demoBadge')}
             title={t('home.featuredCourses.title')}
             description={t('home.featuredCourses.description')}
             action={
@@ -211,7 +233,6 @@ export function HomePage() {
         <div className="container">
           <SectionHeading
             eyebrow={t('home.featuredInstructors.eyebrow')}
-            demoBadge={t('common.demoBadge')}
             title={t('home.featuredInstructors.title')}
             description={t('home.featuredInstructors.description')}
             action={
@@ -274,7 +295,6 @@ export function HomePage() {
         <div className="container">
           <SectionHeading
             eyebrow={t('home.testimonials.eyebrow')}
-            demoBadge={t('common.demoBadge')}
             title={t('home.testimonials.title')}
             description={t('home.testimonials.description')}
           />

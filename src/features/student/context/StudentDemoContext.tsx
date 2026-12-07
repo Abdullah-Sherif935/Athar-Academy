@@ -133,7 +133,8 @@ export interface StudentDemoContextValue {
 const StudentDemoContext = createContext<StudentDemoContextValue | null>(null);
 
 export function StudentDemoProvider({ children }: { children: ReactNode }) {
-  const { user, profile: authProfile } = useAuth();
+  const { user, profile: authProfile, hasRole } = useAuth();
+  const isStudentUser = Boolean(user && hasRole('student'));
   const platform = usePlatformDemo();
 
   const [isDemoActive, setIsDemoActive] = useState<boolean>(readInitialDemoActive);
@@ -158,9 +159,24 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
   const [notificationPrefs, setNotificationPrefs] =
     useState<StudentNotificationPreferences>(INITIAL_NOTIFICATION_PREFS);
 
-  // Sync real student profile, notes, and playback positions from Supabase when authenticated
+  // Sync real student profile, notes, and playback positions from Supabase when authenticated as student
   useEffect(() => {
-    if (!user || !authProfile) return;
+    if (!user) {
+      setProfile(INITIAL_STUDENT_PROFILE);
+      setLessonNotes({});
+      setPlaybackPositions({});
+      setWatchProgressByLesson({});
+      setCommunities([]);
+      setMessagingContacts([]);
+      setLiveCertificates([]);
+      if (!import.meta.env.DEV) {
+        setPosts([]);
+        setConversations([]);
+        setCertificates([]);
+      }
+      return;
+    }
+    if (!isStudentUser || !authProfile) return;
     setProfile((prev) => ({
       ...prev,
       fullName: {
@@ -170,22 +186,22 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
       initials: authProfile.initials || prev.initials,
       email: authProfile.email || user.email || prev.email,
     }));
-  }, [authProfile, user]);
+  }, [authProfile, isStudentUser, user]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!isStudentUser) return;
     setLessonNotes(platform.hydratedLessonNotes);
-  }, [platform.hydratedLessonNotes, user]);
+  }, [isStudentUser, platform.hydratedLessonNotes]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!isStudentUser) return;
     setPlaybackPositions(platform.hydratedPlaybackPositions);
-  }, [platform.hydratedPlaybackPositions, user]);
+  }, [isStudentUser, platform.hydratedPlaybackPositions]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!isStudentUser) return;
     setWatchProgressByLesson(platform.hydratedWatchProgress);
-  }, [platform.hydratedWatchProgress, user]);
+  }, [isStudentUser, platform.hydratedWatchProgress]);
 
   const getFlatPublishedLessonIds = useCallback(
     (courseSlug: string): string[] => {
@@ -431,7 +447,7 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
   );
 
   const refreshCommunicationHub = useCallback(async () => {
-    if (!user) {
+    if (!isStudentUser) {
       setCommunities([]);
       setMessagingContacts([]);
       return;
@@ -465,10 +481,10 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
         })),
       );
     }
-  }, [user]);
+  }, [isStudentUser]);
 
   const refreshCertificates = useCallback(async () => {
-    if (!user) {
+    if (!isStudentUser || !user) {
       setLiveCertificates([]);
       return;
     }
@@ -487,7 +503,7 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
           })),
       );
     }
-  }, [user]);
+  }, [isStudentUser, user]);
 
   const requestCourseCertificate = useCallback(
     async (
@@ -513,10 +529,10 @@ export function StudentDemoProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!user) return;
+    if (!isStudentUser) return;
     void refreshCommunicationHub();
     void refreshCertificates();
-  }, [refreshCertificates, refreshCommunicationHub, user, platform.studentEnrolledCourses.length]);
+  }, [isStudentUser, refreshCertificates, refreshCommunicationHub]);
 
   const startConversationWithInstructor = useCallback(
     async (

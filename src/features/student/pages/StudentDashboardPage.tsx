@@ -1,4 +1,4 @@
-import { Award, BookOpen, Calendar, CheckCircle2, Mail, MessageSquare } from 'lucide-react';
+import { Award, BookOpen, Calendar, CheckCircle2, Mail, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { useI18n } from '../../../app/providers/I18nProvider';
@@ -67,7 +67,7 @@ export function StudentDashboardPage() {
           tone="orange"
         />
         <LearningStatCard
-          icon={<MessageSquare size={20} />}
+          icon={<TrendingUp size={20} />}
           value={`${overallPercent}%`}
           label={t('student.dashboard.overallProgress')}
           tone="teal"

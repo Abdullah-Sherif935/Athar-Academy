@@ -10,8 +10,8 @@ import { Badge, Button, Card } from '../../../components/ui';
 
 export function AdminDemoGuard({ children }: { children: React.ReactNode }) {
   const { isAdminDemoActive, enterAdminDemo } = usePlatformDemo();
-  const { user, isLoading, hasRole, getHomeRoute, signOut } = useAuth();
-  const { t } = useI18n();
+  const { user, isAccountActive, isLoading, hasRole, getHomeRoute, signOut } = useAuth();
+  const { t, locale } = useI18n();
 
   if (isLoading) {
     return (
@@ -22,6 +22,32 @@ export function AdminDemoGuard({ children }: { children: React.ReactNode }) {
   }
 
   if (user) {
+    if (!isAccountActive) {
+      const isAr = locale === 'ar';
+      return (
+        <div className="container" style={{ paddingBlock: 64, maxWidth: 520 }}>
+          <Card className="auth-card">
+            <div className="auth-card__brand">
+              <ShieldAlert size={36} style={{ color: 'var(--error)' }} aria-hidden="true" />
+              <h1 className="text-h2">
+                {isAr ? 'تم تعليق وصول حساب المشرف' : 'Admin Account Suspended'}
+              </h1>
+              <p className="text-body">
+                {isAr
+                  ? 'حسابك غير نشط حالياً. يرجى التواصل مع إدارة أكاديمية أثر.'
+                  : 'Your administrator access is currently inactive or suspended. Please contact ATHAR ACADEMY administration.'}
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <Button variant="secondary" onClick={() => void signOut()}>
+                {isAr ? 'تسجيل الخروج' : 'Sign Out'}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
     if (hasRole('super_admin')) {
       return <>{children}</>;
     }
@@ -109,19 +135,19 @@ export function AdminDemoGuard({ children }: { children: React.ReactNode }) {
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <Link to="/login" className="ui-btn ui-btn--primary ui-btn--lg">
-                {t('auth.login.submitButton')}
-              </Link>
-              <Button variant="secondary" size="md" onClick={enterAdminDemo}>
-                {t('admin.guard.enterButton')}
-              </Button>
-              <Link to="/" className="ui-btn ui-btn--tertiary ui-btn--md">
-                {t('admin.guard.backPublic')}
-              </Link>
+                <Link to="/login" className="ui-btn ui-btn--primary ui-btn--lg">
+                  {t('auth.login.submitButton')}
+                </Link>
+                <Button variant="secondary" size="md" onClick={enterAdminDemo}>
+                  {t('admin.guard.enterButton')}
+                </Button>
+                  <Link to="/" className="ui-btn ui-btn--tertiary ui-btn--md">
+                    {t('admin.guard.backPublic')}
+                  </Link>
+                </div>
+              </Card>
             </div>
-          </Card>
+          </main>
         </div>
-      </main>
-    </div>
-  );
+        );
 }

@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -32,6 +33,8 @@ export interface AuthContextValue {
   profile: UserProfile | null;
   roles: AppRole[];
   primaryRole: AppRole | null;
+  isAccountActive: boolean;
+  isPasswordRecovery: boolean;
   hasRole: (role: AppRole) => boolean;
   getHomeRoute: () => string;
   signIn: (email: string, password: string) => Promise<{ ok: boolean; error?: string; role?: AppRole | null }>;
@@ -72,24 +75,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
+
+  const inFlightProfileLoadRef = useRef<{ userId: string; seq: number; promise: Promise<AppRole[]> } | null>(null);
+  const loadSeqRef = useRef<number>(0);
 
   const loadUserProfileAndRoles = useCallback(async (userId: string): Promise<AppRole[]> => {
     if (!supabase) return [];
 
-    const [{ data: profileData }, { data: rolesData }] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
-      supabase.from('user_roles').select('role').eq('user_id', userId),
-    ]);
-
-    if (profileData) {
-      setProfile(profileData as UserProfile);
-    } else {
-      setProfile(null);
+    const existing = inFlightProfileLoadRef.current;
+    if (existing && existing.userId === userId) {
+      return existing.promise;
     }
 
-    const fetchedRoles = ((rolesData ?? []) as Array<{ role: AppRole }>).map((r) => r.role);
-    setRoles(fetchedRoles);
-    return fetchedRoles;
+    const seq = ++loadSeqRef.current;
+    const promise = (async (): Promise<AppRole[]> => {
+      try {
+        const [{ data: profileData, error: profileErr }, { data: rolesData, error: rolesErr }] =
+          await Promise.all([
+            supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+            supabase.from('user_roles').select('role').eq('user_id', userId),
+          ]);
+
+        const fetchedRoles = ((rolesData ?? []) as Array<{ role: AppRole }>).map((r) => r.role);
+
+        if (seq !== loadSeqRef.current) {
+          return fetchedRoles;
+        }
+
+        if (profileErr || rolesErr) {
+          console.error('Failed to load user profile or roles:', profileErr ?? rolesErr);
+        }
+
+        if (profileData) {
+          setProfile(profileData as UserProfile);
+        } else {
+          setProfile(null);
+        }
+
+        setRoles(fetchedRoles);
+        return fetchedRoles;
+      } catch (err) {
+        console.error('Error loading user profile and roles:', err);
+        if (seq === loadSeqRef.current) {
+          setProfile(null);
+          setRoles([]);
+        }
+        return [];
+      } finally {
+        if (inFlightProfileLoadRef.current?.seq === seq) {
+          inFlightProfileLoadRef.current = null;
+        }
+      }
+    })();
+
+    inFlightProfileLoadRef.current = { userId, seq, promise };
+    return promise;
   }, []);
 
   const refreshAuth = useCallback(async () => {
@@ -97,15 +138,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
       return;
     }
-    const { data } = await supabase.auth.getSession();
-    setSession(data.session);
-    if (data.session?.user) {
-      await loadUserProfileAndRoles(data.session.user.id);
-    } else {
+    try {
+      const { data } = await supabase.auth.getSession();
+      setSession(data.session);
+      if (data.session?.user) {
+        await loadUserProfileAndRoles(data.session.user.id);
+      } else {
+        loadSeqRef.current += 1;
+        inFlightProfileLoadRef.current = null;
+        setProfile(null);
+        setRoles([]);
+        setIsPasswordRecovery(false);
+      }
+    } catch (err) {
+      console.error('Error refreshing auth session:', err);
       setProfile(null);
       setRoles([]);
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }, [loadUserProfileAndRoles]);
 
   useEffect(() => {
@@ -117,20 +168,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     let loadedUserId: string | null = null;
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      } else if (event === 'USER_UPDATED' || event === 'SIGNED_OUT' || !nextSession) {
+        setIsPasswordRecovery(false);
+      }
+
       setSession(nextSession);
       if (nextSession?.user) {
         const uid = nextSession.user.id;
         if (loadedUserId !== uid) {
           setIsLoading(true);
         }
-        void loadUserProfileAndRoles(uid).finally(() => {
-          if (!active) return;
-          loadedUserId = uid;
-          setIsLoading(false);
-        });
+        void loadUserProfileAndRoles(uid)
+          .then(() => {
+            if (!active) return;
+            loadedUserId = uid;
+          })
+          .finally(() => {
+            if (!active) return;
+            setIsLoading(false);
+          });
       } else {
+        loadSeqRef.current += 1;
+        inFlightProfileLoadRef.current = null;
         loadedUserId = null;
         setProfile(null);
         setRoles([]);
@@ -213,16 +277,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
+    loadSeqRef.current += 1;
+    inFlightProfileLoadRef.current = null;
     await supabase.auth.signOut();
     setSession(null);
     setProfile(null);
     setRoles([]);
+    setIsPasswordRecovery(false);
   }, []);
 
   const resetPassword = useCallback(async (email: string) => {
     if (!supabase) return { ok: false, error: 'Supabase is not configured.' };
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}/login`,
+      redirectTo: `${window.location.origin}/set-password`,
     });
     if (error) return { ok: false, error: error.message };
     return { ok: true };
@@ -237,6 +304,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadUserProfileAndRoles, session?.user]);
 
   const primaryRole = useMemo(() => resolvePrimaryRole(roles), [roles]);
+  const isAccountActive = useMemo(
+    () => Boolean(profile && profile.account_status === 'active'),
+    [profile],
+  );
 
   const hasRole = useCallback(
     (role: AppRole) => roles.includes(role) || roles.includes('super_admin'),
@@ -254,6 +325,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       roles,
       primaryRole,
+      isAccountActive,
+      isPasswordRecovery,
       hasRole,
       getHomeRoute,
       signIn,
@@ -271,6 +344,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       roles,
       primaryRole,
+      isAccountActive,
+      isPasswordRecovery,
       hasRole,
       getHomeRoute,
       signIn,

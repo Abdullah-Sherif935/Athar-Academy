@@ -25,6 +25,7 @@ export const en = {
     instructors: 'Instructors',
     login: 'Login',
     register: 'Join Academy',
+    myPortal: 'My Portal',
   },
   theme: {
     light: 'Light',
@@ -47,11 +48,11 @@ export const en = {
     backToHome: 'Back to Home',
     backToCourses: 'Back to Courses',
     backToDisciplines: 'Back to Disciplines',
-    sampleCoursesCount: '{count} sample courses',
-    sampleCourseSingular: '1 sample course',
+    sampleCoursesCount: '{count} courses',
+    sampleCourseSingular: '1 course',
     lessonsCount: '{count} lessons',
     minutesShort: '{count}m',
-    freePreview: 'Sample Preview',
+    freePreview: 'Free Preview',
     allDisciplines: 'All Disciplines',
     allLevels: 'All Levels',
     resetFilters: 'Reset Filters',
@@ -78,7 +79,7 @@ export const en = {
     heroTitle: 'Learn with clarity, grow with purpose, and make a lasting impact',
     heroSubtitle:
       'ATHAR ACADEMY connects learners and instructors across engineering, technology, business, design, media, personal development, and education inside one calm, structured learning environment.',
-    primaryCta: 'Browse Sample Courses',
+    primaryCta: 'Browse Courses',
     secondaryCta: 'Explore Disciplines',
     pillars: {
       multidisciplinary: 'Multi-disciplinary tracks beyond a single field',
@@ -91,12 +92,12 @@ export const en = {
       description: 'Explore structured learning tracks spanning technical, creative, business, and educational domains.',
     },
     featuredCourses: {
-      eyebrow: 'Sample Courses',
+      eyebrow: 'Featured Courses',
       title: 'Explore featured courses',
       description: 'Structured courses designed for curriculum depth, clarity, and real learning impact.',
     },
     featuredInstructors: {
-      eyebrow: 'Sample Instructors',
+      eyebrow: 'Featured Instructors',
       title: 'Guided by dedicated instructors',
       description: 'Each instructor manages assigned courses, resources, and a focused learning community.',
     },
@@ -164,7 +165,7 @@ export const en = {
     },
     testimonials: {
       eyebrow: 'Learner Feedback',
-      title: 'Illustrative learner perspectives',
+      title: 'Learner perspectives',
       description: 'Hear what learners experience across ATHAR ACADEMY disciplines.',
     },
     faq: {
@@ -174,7 +175,7 @@ export const en = {
     },
     ctaBanner: {
       title: 'Ready to explore your next learning path?',
-      description: 'Browse our sample course catalog or preview the academy registration experience.',
+      description: 'Browse our course catalog or create your account to join ATHAR ACADEMY.',
       primary: 'Browse Courses',
       secondary: 'Join Academy',
     },
@@ -234,7 +235,7 @@ export const en = {
     eyebrow: 'Discipline Catalog',
     title: 'Explore Learning Disciplines',
     description:
-      'Browse sample disciplines across ATHAR ACADEMY and discover the demo courses and instructors within each field.',
+      'Browse disciplines across ATHAR ACADEMY and discover the courses and instructors within each field.',
     searchPlaceholder: 'Search disciplines...',
     emptyTitle: 'No matching disciplines found',
     emptyDescription: 'Try a different keyword or clear the search input.',
@@ -242,10 +243,10 @@ export const en = {
   disciplineDetails: {
     overviewTitle: 'Discipline Overview',
     highlightsTitle: 'Key Focus Areas',
-    coursesTitle: 'Sample Courses in This Discipline',
-    instructorsTitle: 'Related Instructors (Demo)',
+    coursesTitle: 'Courses in This Discipline',
+    instructorsTitle: 'Related Instructors',
     noCoursesTitle: 'No matching courses found',
-    noCoursesDescription: 'Try adjusting the level filter or sort option to see available sample courses.',
+    noCoursesDescription: 'Try adjusting the level filter or sort option to see available courses.',
     notFoundTitle: 'Discipline Not Found',
     notFoundDescription: 'We could not find the requested discipline.',
   },

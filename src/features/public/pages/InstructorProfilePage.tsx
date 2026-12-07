@@ -4,6 +4,7 @@ import { useI18n } from '../../../app/providers/I18nProvider';
 import { CourseCard, SectionHeading } from '../../../components/shared';
 import { Badge, Card, EmptyState } from '../../../components/ui';
 import { getCoursesByInstructor, getInstructorBySlug } from '../../../data/mock';
+import { sanitizeExternalUrl } from '../../../utils/safeUrl';
 
 export function InstructorProfilePage() {
   const { slug = '' } = useParams();
@@ -30,6 +31,8 @@ export function InstructorProfilePage() {
   }
 
   const courses = getCoursesByInstructor(instructor.slug);
+  const safeWebsiteUrl = sanitizeExternalUrl(instructor.socialLinks?.website);
+  const safeLinkedinUrl = sanitizeExternalUrl(instructor.socialLinks?.linkedin);
 
   return (
     <>
@@ -126,20 +129,35 @@ export function InstructorProfilePage() {
               </div>
             </Card>
 
-            {instructor.socialLinks?.website ? (
+            {safeWebsiteUrl || safeLinkedinUrl ? (
               <Card>
                 <h2 className="text-h3" style={{ marginBlockEnd: 10 }}>
                   {t('instructorProfile.socialTitle')}
                 </h2>
-                <a
-                  href={instructor.socialLinks.website}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="card-inline-link"
-                >
-                  <span>{t('instructorProfile.websiteLabel')}</span>
-                  <ExternalLink size={15} aria-hidden="true" />
-                </a>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {safeWebsiteUrl ? (
+                    <a
+                      href={safeWebsiteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="card-inline-link"
+                    >
+                      <span>{t('instructorProfile.websiteLabel')}</span>
+                      <ExternalLink size={15} aria-hidden="true" />
+                    </a>
+                  ) : null}
+                  {safeLinkedinUrl ? (
+                    <a
+                      href={safeLinkedinUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="card-inline-link"
+                    >
+                      <span>LinkedIn</span>
+                      <ExternalLink size={15} aria-hidden="true" />
+                    </a>
+                  ) : null}
+                </div>
               </Card>
             ) : null}
           </aside>

@@ -1,10 +1,32 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+const ALLOWED_ORIGINS = new Set([
+  'https://athar.eng-abdullah.work',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
+function getCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('Origin') ?? '';
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+  if (ALLOWED_ORIGINS.has(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
+}
+
+function isAllowedRedirectUrl(urlStr: string): boolean {
+  try {
+    const parsed = new URL(urlStr);
+    return ALLOWED_ORIGINS.has(parsed.origin);
+  } catch {
+    return false;
+  }
+}
 
 interface CreateInstructorPayload {
   fullNameAr: string;
@@ -20,10 +42,10 @@ interface CreateInstructorPayload {
   redirectTo?: string;
 }
 
-function jsonResponse(body: Record<string, unknown>, status = 200) {
+function jsonResponse(req: Request, body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
   });
 }
 
@@ -47,10 +69,10 @@ function makeInitials(nameEn: string, nameAr: string, email: string): string {
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response('ok', { headers: getCorsHeaders(req) });
   }
   if (req.method !== 'POST') {
-    return jsonResponse({ error: 'METHOD_NOT_ALLOWED' }, 405);
+    return jsonResponse(req, { error: 'METHOD_NOT_ALLOWED' }, 405);
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
@@ -58,13 +80,13 @@ Deno.serve(async (req: Request) => {
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-    return jsonResponse({ error: 'SERVER_MISCONFIGURED' }, 500);
+    return jsonResponse(req, { error: 'SERVER_MISCONFIGURED' }, 500);
   }
 
   const authHeader = req.headers.get('Authorization') ?? '';
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
   if (!token) {
-    return jsonResponse({ error: 'UNAUTHORIZED', message: 'Missing authorization token.' }, 401);
+    return jsonResponse(req, { error: 'UNAUTHORIZED', message: 'Missing authorization token.' }, 401);
   }
 
   // 1. Authenticate caller via Supabase Auth (never trust client claims)
@@ -73,7 +95,7 @@ Deno.serve(async (req: Request) => {
   });
   const { data: userData, error: userErr } = await supabaseUser.auth.getUser(token);
   if (userErr || !userData?.user) {
-    return jsonResponse({ error: 'UNAUTHORIZED', message: 'Invalid or expired session.' }, 401);
+    return jsonResponse(req, { error: 'UNAUTHORIZED', message: 'Invalid or expired session.' }, 401);
   }
   const callerId = userData.user.id;
 
@@ -94,6 +116,7 @@ Deno.serve(async (req: Request) => {
 
   if (!callerRole || callerProfile?.account_status !== 'active') {
     return jsonResponse(
+      req,
       { error: 'FORBIDDEN', message: 'Super Admin authorization required.' },
       403,
     );
@@ -104,7 +127,7 @@ Deno.serve(async (req: Request) => {
   try {
     payload = await req.json();
   } catch {
-    return jsonResponse({ error: 'INVALID_JSON', message: 'Invalid request body.' }, 400);
+    return jsonResponse(req, { error: 'INVALID_JSON', message: 'Invalid request body.' }, 400);
   }
 
   const email = (payload.email ?? '').trim().toLowerCase();
@@ -112,10 +135,10 @@ Deno.serve(async (req: Request) => {
   const fullNameEn = (payload.fullNameEn ?? '').trim();
 
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return jsonResponse({ error: 'INVALID_EMAIL', message: 'A valid email address is required.' }, 400);
+    return jsonResponse(req, { error: 'INVALID_EMAIL', message: 'A valid email address is required.' }, 400);
   }
   if (!fullNameAr && !fullNameEn) {
-    return jsonResponse({ error: 'MISSING_NAME', message: 'Full name is required.' }, 400);
+    return jsonResponse(req, { error: 'MISSING_NAME', message: 'Full name is required.' }, 400);
   }
 
   const resolvedAr = fullNameAr || fullNameEn;
@@ -136,8 +159,16 @@ Deno.serve(async (req: Request) => {
         .map((s) => ({ ar: s, en: s }))
     : [];
 
-  const redirectTo =
-    payload.redirectTo?.trim() || 'https://athar-academy-peach.vercel.app/set-password';
+  const defaultRedirectTo = 'https://athar.eng-abdullah.work/set-password';
+  const requestedRedirectTo = payload.redirectTo?.trim();
+  if (requestedRedirectTo && !isAllowedRedirectUrl(requestedRedirectTo)) {
+    return jsonResponse(
+      req,
+      { error: 'INVALID_REDIRECT', message: 'Redirect URL origin is not in the allowed list.' },
+      400,
+    );
+  }
+  const redirectTo = requestedRedirectTo || defaultRedirectTo;
 
   // 4. Duplicate email guard before Auth creation
   const { data: existingProfile } = await supabaseAdmin
@@ -148,6 +179,7 @@ Deno.serve(async (req: Request) => {
 
   if (existingProfile) {
     return jsonResponse(
+      req,
       {
         error: 'EMAIL_ALREADY_EXISTS',
         message: 'An account with this email address already exists.',
@@ -170,6 +202,7 @@ Deno.serve(async (req: Request) => {
     const msg = inviteRes.error.message.toLowerCase();
     if (msg.includes('already been registered') || msg.includes('already exists')) {
       return jsonResponse(
+        req,
         {
           error: 'EMAIL_ALREADY_EXISTS',
           message: 'An account with this email address already exists.',
@@ -188,6 +221,7 @@ Deno.serve(async (req: Request) => {
 
     if (createRes.error || !createRes.data?.user) {
       return jsonResponse(
+        req,
         {
           error: 'AUTH_CREATE_FAILED',
           message: createRes.error?.message || inviteRes.error.message,
@@ -203,19 +237,21 @@ Deno.serve(async (req: Request) => {
     newUserId = inviteRes.data.user.id;
   }
 
-  // Generate a direct one-time setup link that lands directly on /set-password with token_hash
+  // Only generate a direct one-time setup link when email invite fell back to setup_link
   let setupLink: string | null = null;
-  const linkRes = await supabaseAdmin.auth.admin.generateLink({
-    type: 'recovery',
-    email,
-    options: { redirectTo },
-  });
-  if (!linkRes.error && linkRes.data?.properties?.hashed_token) {
-    const tokenHash = encodeURIComponent(linkRes.data.properties.hashed_token);
-    const sep = redirectTo.includes('?') ? '&' : '?';
-    setupLink = `${redirectTo}${sep}token_hash=${tokenHash}&type=recovery`;
-  } else if (!linkRes.error && linkRes.data?.properties?.action_link) {
-    setupLink = linkRes.data.properties.action_link;
+  if (deliveryMethod === 'setup_link') {
+    const linkRes = await supabaseAdmin.auth.admin.generateLink({
+      type: 'recovery',
+      email,
+      options: { redirectTo },
+    });
+    if (!linkRes.error && linkRes.data?.properties?.hashed_token) {
+      const tokenHash = encodeURIComponent(linkRes.data.properties.hashed_token);
+      const sep = redirectTo.includes('?') ? '&' : '?';
+      setupLink = `${redirectTo}${sep}token_hash=${tokenHash}&type=recovery`;
+    } else if (!linkRes.error && linkRes.data?.properties?.action_link) {
+      setupLink = linkRes.data.properties.action_link;
+    }
   }
 
   // 6. Initialize profiles, instructor_profiles, user_roles, and admin_audit_events atomically.
@@ -284,6 +320,7 @@ Deno.serve(async (req: Request) => {
     if (auditErr) throw new Error(`Audit log insert failed: ${auditErr.message}`);
 
     return jsonResponse(
+      req,
       {
         ok: true,
         userId: newUserId,
@@ -299,6 +336,6 @@ Deno.serve(async (req: Request) => {
     // Cleanup Auth user so zero orphaned records remain
     await supabaseAdmin.auth.admin.deleteUser(newUserId);
     const message = dbErr instanceof Error ? dbErr.message : 'Database initialization failed.';
-    return jsonResponse({ error: 'DB_INIT_FAILED', message }, 500);
+    return jsonResponse(req, { error: 'DB_INIT_FAILED', message }, 500);
   }
 });

@@ -1,10 +1,9 @@
+import { ErrorBoundary } from '../components/shared/ErrorBoundary';
 import { AuthProvider } from './providers/AuthProvider';
 import { I18nProvider } from './providers/I18nProvider';
 import { PlatformDemoProvider } from './providers/PlatformDemoContext';
 import { ThemeProvider } from './providers/ThemeProvider';
 import { AppRouter } from './router/AppRouter';
-import { InstructorDemoProvider } from '../features/instructor/context/InstructorDemoContext';
-import { StudentDemoProvider } from '../features/student/context/StudentDemoContext';
 
 export function App() {
   return (
@@ -12,11 +11,9 @@ export function App() {
       <I18nProvider>
         <AuthProvider>
           <PlatformDemoProvider>
-            <StudentDemoProvider>
-              <InstructorDemoProvider>
-                <AppRouter />
-              </InstructorDemoProvider>
-            </StudentDemoProvider>
+            <ErrorBoundary>
+              <AppRouter />
+            </ErrorBoundary>
           </PlatformDemoProvider>
         </AuthProvider>
       </I18nProvider>

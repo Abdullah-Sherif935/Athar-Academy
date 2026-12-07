@@ -11,7 +11,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { useI18n } from '../../../app/providers/I18nProvider';
-import { Badge, Card } from '../../../components/ui';
+import { Badge, Card, EmptyState } from '../../../components/ui';
 import { LearningStatCard } from '../../student/components/LearningStatCard';
 import { InstructorConversationListItem } from '../components/InstructorConversationListItem';
 import { LessonStatusBadge } from '../components/LessonStatusBadge';
@@ -120,26 +120,34 @@ export function InstructorDashboardPage() {
               <FileEdit size={12} aria-hidden="true" /> {draftLessonsList.length}
             </Badge>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {draftLessonsList.slice(0, 3).map(({ course, lesson }) => (
-              <Link
-                key={`${course.slug}-${lesson.id}`}
-                to={`/instructor/courses/${course.slug}/lessons/${lesson.id}`}
-                className="lesson-item"
-                style={{ border: '1px solid var(--border)', background: 'var(--surface-subtle)' }}
-              >
-                <div>
-                  <div className="text-small" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {lesson.title[locale]}
+          {draftLessonsList.length === 0 ? (
+            <EmptyState
+              icon={<FileEdit size={20} />}
+              title={t('instructor.dashboard.noDraftsTitle')}
+              description={t('instructor.dashboard.noDraftsDesc')}
+            />
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {draftLessonsList.slice(0, 3).map(({ course, lesson }) => (
+                <Link
+                  key={`${course.slug}-${lesson.id}`}
+                  to={`/instructor/courses/${course.slug}/lessons/${lesson.id}`}
+                  className="lesson-item"
+                  style={{ border: '1px solid var(--border)', background: 'var(--surface-subtle)' }}
+                >
+                  <div>
+                    <div className="text-small" style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {lesson.title[locale]}
+                    </div>
+                    <div className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+                      {course.title[locale]}
+                    </div>
                   </div>
-                  <div className="text-caption" style={{ color: 'var(--text-secondary)' }}>
-                    {course.title[locale]}
-                  </div>
-                </div>
-                <LessonStatusBadge status={lesson.status} />
-              </Link>
-            ))}
-          </div>
+                  <LessonStatusBadge status={lesson.status} />
+                </Link>
+              ))}
+            </div>
+          )}
         </Card>
 
         <Card className="feature-card">

@@ -104,7 +104,7 @@
 
 .student-nav-link--active {
   background-color: var(--brand-blue-soft);
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
   font-weight: 600;
 }
 
@@ -202,15 +202,22 @@
 .student-avatar-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding-block: 4px;
-  padding-inline: 6px 12px;
+  padding: 4px;
   border-radius: var(--radius-full);
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   font-size: 0.875rem;
   font-weight: 600;
   color: var(--text-primary);
+}
+
+@media (min-width: 640px) {
+  .student-avatar-pill {
+    padding-block: 4px;
+    padding-inline: 6px 12px;
+  }
 }
 
 .student-avatar-pill__circle {
@@ -549,7 +556,7 @@
 
 .filter-tab--active {
   background: var(--surface);
-  color: var(--brand-blue);
+  color: var(--brand-blue-text);
   box-shadow: var(--shadow-sm);
 }
 

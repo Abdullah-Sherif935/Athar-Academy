@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { BilingualText } from '../data/mock/types';
+import { sanitizeExternalUrl } from '../utils/safeUrl';
 
 export type RealAccountStatus = 'active' | 'inactive' | 'suspended' | 'revoked';
 export type InvitationStatus = 'pending' | 'accepted' | 'active';
@@ -450,7 +451,16 @@ export async function updateOwnInstructorProfileInDb(
     instPatch.short_bio_en = patch.biographyEn;
   }
   if (patch.website !== undefined) {
-    instPatch.social_links = { website: patch.website };
+    const trimmedWebsite = patch.website.trim();
+    if (!trimmedWebsite) {
+      instPatch.social_links = {};
+    } else {
+      const safeWebsite = sanitizeExternalUrl(trimmedWebsite);
+      if (!safeWebsite) {
+        return { error: new Error('Invalid website URL. Only http and https links are allowed.') };
+      }
+      instPatch.social_links = { website: safeWebsite };
+    }
   }
 
   const [pRes, iRes] = await Promise.all([

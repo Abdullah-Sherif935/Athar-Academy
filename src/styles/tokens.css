@@ -6,8 +6,10 @@
   --brand-navy-hover: #0F223B;
   --brand-blue: #2563EB;
   --brand-blue-hover: #1D4ED8;
+  --brand-blue-text: #1D4ED8;
   --brand-blue-soft: rgba(37, 99, 235, 0.1);
   --brand-teal: #16B8A6;
+  --brand-teal-text: #0F766E;
   --brand-teal-soft: rgba(22, 184, 166, 0.12);
   --brand-orange: #F59E0B;
   --brand-orange-soft: rgba(245, 158, 11, 0.14);
@@ -19,7 +21,7 @@
   --surface-elevated: #FFFFFF;
   --surface-subtle: #F1F5F9;
   --text-primary: #142B4A;
-  --text-secondary: #64748B;
+  --text-secondary: #475569;
   --text-on-brand: #FFFFFF;
   --border: #E2E8F0;
   --disabled: #CBD5E1;
@@ -31,6 +33,7 @@
   --warning-soft: rgba(180, 83, 9, 0.1);
   --error: #B91C1C;
   --error-soft: rgba(185, 28, 28, 0.1);
+  --btn-destructive-bg: #B91C1C;
   --info: #1D4ED8;
   --info-soft: rgba(29, 78, 216, 0.1);
 
@@ -68,7 +71,9 @@
   --disabled: #64748B;
 
   /* Brand & semantic adjustments for dark contrast */
+  --brand-blue-text: #60A5FA;
   --brand-blue-soft: rgba(37, 99, 235, 0.22);
+  --brand-teal-text: #2DD4BF;
   --brand-teal-soft: rgba(22, 184, 166, 0.18);
   --brand-orange-soft: rgba(245, 158, 11, 0.2);
 
@@ -78,6 +83,7 @@
   --warning-soft: rgba(251, 191, 36, 0.14);
   --error: #F87171;
   --error-soft: rgba(248, 113, 113, 0.14);
+  --btn-destructive-bg: #DC2626;
   --info: #60A5FA;
   --info-soft: rgba(96, 165, 250, 0.14);
 
