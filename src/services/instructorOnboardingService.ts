@@ -34,6 +34,7 @@ export interface RealInstructorRecord {
   shortBio: BilingualText;
   biography: BilingualText;
   expertise: BilingualText[];
+  socialLinks?: { website?: string; linkedin?: string };
   accountStatus: RealAccountStatus;
   invitationStatus: InvitationStatus;
   invitedAt: string | null;
@@ -394,6 +395,10 @@ export async function fetchOwnInstructorPortalData(userId: string): Promise<{
       )
     : [];
 
+  const rawSocial = (inst.social_links && typeof inst.social_links === 'object'
+    ? inst.social_links
+    : {}) as { website?: string; linkedin?: string };
+
   return {
     instructorProfile: {
       userId: prof.id,
@@ -406,6 +411,10 @@ export async function fetchOwnInstructorPortalData(userId: string): Promise<{
       shortBio: { ar: inst.short_bio_ar ?? '', en: inst.short_bio_en ?? '' },
       biography: { ar: inst.biography_ar ?? '', en: inst.biography_en ?? '' },
       expertise: expertiseArr,
+      socialLinks: {
+        website: rawSocial.website ?? '',
+        linkedin: rawSocial.linkedin ?? '',
+      },
       accountStatus: prof.account_status ?? 'active',
       invitationStatus: (inst.invitation_status as InvitationStatus) ?? 'active',
       invitedAt: inst.invited_at ?? null,
@@ -424,43 +433,68 @@ export async function updateOwnInstructorProfileInDb(
   patch: {
     fullNameAr?: string;
     fullNameEn?: string;
+    avatarUrl?: string | null;
     titleAr?: string;
     titleEn?: string;
+    shortBioAr?: string;
+    shortBioEn?: string;
     biographyAr?: string;
     biographyEn?: string;
+    expertise?: BilingualText[];
     website?: string;
+    linkedin?: string;
   },
 ) {
   if (!supabase) return { error: new Error('Supabase not configured') };
 
   const profilePatch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.fullNameAr !== undefined) profilePatch.full_name_ar = patch.fullNameAr;
-  if (patch.fullNameEn !== undefined) profilePatch.full_name_en = patch.fullNameEn;
+  if (patch.fullNameEn !== undefined) {
+    profilePatch.full_name_en = patch.fullNameEn;
+    const cleaned = patch.fullNameEn.replace(/\s+/g, '');
+    if (cleaned.length >= 2) {
+      profilePatch.initials = cleaned.slice(0, 2).toUpperCase();
+    }
+  }
+  if (patch.avatarUrl !== undefined) profilePatch.avatar_url = patch.avatarUrl;
   if (patch.biographyAr !== undefined) profilePatch.bio_ar = patch.biographyAr;
   if (patch.biographyEn !== undefined) profilePatch.bio_en = patch.biographyEn;
 
   const instPatch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.titleAr !== undefined) instPatch.title_ar = patch.titleAr;
   if (patch.titleEn !== undefined) instPatch.title_en = patch.titleEn;
+  if (patch.shortBioAr !== undefined) instPatch.short_bio_ar = patch.shortBioAr;
+  if (patch.shortBioEn !== undefined) instPatch.short_bio_en = patch.shortBioEn;
   if (patch.biographyAr !== undefined) {
     instPatch.biography_ar = patch.biographyAr;
-    instPatch.short_bio_ar = patch.biographyAr;
+    if (patch.shortBioAr === undefined) instPatch.short_bio_ar = patch.biographyAr;
   }
   if (patch.biographyEn !== undefined) {
     instPatch.biography_en = patch.biographyEn;
-    instPatch.short_bio_en = patch.biographyEn;
+    if (patch.shortBioEn === undefined) instPatch.short_bio_en = patch.biographyEn;
   }
-  if (patch.website !== undefined) {
-    const trimmedWebsite = patch.website.trim();
-    if (!trimmedWebsite) {
-      instPatch.social_links = {};
-    } else {
+  if (patch.expertise !== undefined) {
+    instPatch.expertise = patch.expertise;
+  }
+  if (patch.website !== undefined || patch.linkedin !== undefined) {
+    const nextSocial: Record<string, string> = {};
+    const trimmedWebsite = (patch.website ?? '').trim();
+    const trimmedLinkedin = (patch.linkedin ?? '').trim();
+    if (trimmedWebsite) {
       const safeWebsite = sanitizeExternalUrl(trimmedWebsite);
       if (!safeWebsite) {
         return { error: new Error('Invalid website URL. Only http and https links are allowed.') };
       }
-      instPatch.social_links = { website: safeWebsite };
+      nextSocial.website = safeWebsite;
     }
+    if (trimmedLinkedin) {
+      const safeLinkedin = sanitizeExternalUrl(trimmedLinkedin);
+      if (!safeLinkedin) {
+        return { error: new Error('Invalid LinkedIn URL. Only http and https links are allowed.') };
+      }
+      nextSocial.linkedin = safeLinkedin;
+    }
+    instPatch.social_links = nextSocial;
   }
 
   const [pRes, iRes] = await Promise.all([

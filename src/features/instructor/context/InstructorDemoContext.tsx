@@ -90,7 +90,7 @@ export interface InstructorDemoContextValue {
   isInstructorDisabled: boolean;
   requireLessonApproval: boolean;
   profile: InstructorProfileState;
-  updateProfile: (patch: Partial<InstructorProfileState>) => void;
+  updateProfile: (patch: Partial<InstructorProfileState>) => Promise<{ error: string | null }>;
   assignedCourses: PlatformCourse[];
   getAssignedCourse: (slug: string) => PlatformCourse | undefined;
   updateCourseMetadata: (slug: string, patch: Partial<PlatformCourse>) => void;
@@ -361,10 +361,14 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
         slug: ip.slug,
         fullName: ip.fullName,
         initials: ip.initials,
+        avatarUrl: ip.avatarUrl,
         email: ip.email || authProfile?.email || user.email || '',
         title: ip.title,
+        shortBio: ip.shortBio,
         biography: ip.biography,
         expertise: ip.expertise,
+        website: ip.socialLinks?.website ?? '',
+        linkedin: ip.socialLinks?.linkedin ?? '',
       }));
     } else if (authProfile) {
       setProfile((prev) => ({
@@ -431,25 +435,36 @@ export function InstructorDemoProvider({ children }: { children: ReactNode }) {
   }, [platform]);
 
   const updateProfile = useCallback(
-    (patch: Partial<InstructorProfileState>) => {
-      setProfile((prev) => ({ ...prev, ...patch }));
+    async (patch: Partial<InstructorProfileState>): Promise<{ error: string | null }> => {
       if (user) {
-        void updateOwnInstructorProfileInDb(user.id, {
+        const res = await updateOwnInstructorProfileInDb(user.id, {
           fullNameAr: patch.fullName?.ar,
           fullNameEn: patch.fullName?.en,
+          avatarUrl: patch.avatarUrl,
           titleAr: patch.title?.ar,
           titleEn: patch.title?.en,
+          shortBioAr: patch.shortBio?.ar,
+          shortBioEn: patch.shortBio?.en,
           biographyAr: patch.biography?.ar,
           biographyEn: patch.biography?.en,
+          expertise: patch.expertise,
           website: patch.website,
+          linkedin: patch.linkedin,
         });
-      } else {
-        platform.updateInstructor(DEMO_INSTRUCTOR_SLUG, {
-          name: patch.fullName,
-          title: patch.title,
-          biography: patch.biography,
-        });
+        if (res.error) {
+          return { error: res.error.message || 'Failed to update profile.' };
+        }
+        setProfile((prev) => ({ ...prev, ...patch }));
+        void platform.refreshLiveCatalog(true);
+        return { error: null };
       }
+      setProfile((prev) => ({ ...prev, ...patch }));
+      platform.updateInstructor(DEMO_INSTRUCTOR_SLUG, {
+        name: patch.fullName,
+        title: patch.title,
+        biography: patch.biography,
+      });
+      return { error: null };
     },
     [platform, user],
   );

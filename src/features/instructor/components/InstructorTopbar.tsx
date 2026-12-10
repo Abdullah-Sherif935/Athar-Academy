@@ -27,6 +27,7 @@ export function InstructorTopbar({
       profile.fullName[locale]
     : profile.fullName[locale];
   const displayInitials = user ? authProfile?.initials || profile.initials : profile.initials;
+  const displayAvatarUrl = user ? authProfile?.avatar_url || profile.avatarUrl || null : profile.avatarUrl || null;
 
   return (
     <header className="student-topbar">
@@ -81,8 +82,20 @@ export function InstructorTopbar({
           className="student-avatar-pill"
           aria-label={`${t('instructor.nav.profile')}: ${displayName}`}
         >
-          <span className="student-avatar-pill__circle" aria-hidden="true">
-            {displayInitials}
+          <span
+            className="student-avatar-pill__circle"
+            style={displayAvatarUrl ? { overflow: 'hidden', padding: 0 } : undefined}
+            aria-hidden="true"
+          >
+            {displayAvatarUrl ? (
+              <img
+                src={displayAvatarUrl}
+                alt=""
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              />
+            ) : (
+              displayInitials
+            )}
           </span>
           <span className="student-avatar-pill__name">{displayName}</span>
         </Link>

@@ -13,7 +13,9 @@ export interface InstructorProfileState {
   fullName: BilingualText;
   title: BilingualText;
   initials: string;
+  avatarUrl?: string | null;
   email: string;
+  shortBio?: BilingualText;
   biography: BilingualText;
   expertise: BilingualText[];
   experience: Array<{
@@ -27,6 +29,7 @@ export interface InstructorProfileState {
     year: string;
   }>;
   website?: string;
+  linkedin?: string;
 }
 
 export interface ManagedLesson {
