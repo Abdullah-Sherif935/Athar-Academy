@@ -155,6 +155,7 @@ export interface PlatformInstructor {
   name: BilingualText;
   title: BilingualText;
   initials: string;
+  avatarUrl?: string;
   email: string;
   accent: 'blue' | 'teal' | 'orange' | 'navy';
   shortBio: BilingualText;
@@ -239,6 +240,7 @@ export interface PlatformStudent {
   id: string;
   fullName: BilingualText;
   initials: string;
+  avatarUrl?: string;
   email: string;
   status: StudentAccountStatus;
   registeredAt: BilingualText;

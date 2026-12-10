@@ -34,6 +34,7 @@ export interface Instructor {
   name: BilingualText;
   title: BilingualText;
   initials: string;
+  avatarUrl?: string;
   accent: 'blue' | 'teal' | 'orange' | 'navy';
   shortBio: BilingualText;
   biography: BilingualText;

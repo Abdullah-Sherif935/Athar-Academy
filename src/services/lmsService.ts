@@ -170,6 +170,7 @@ interface RawCatalogInstructorRow {
   full_name_ar?: string | null;
   full_name_en?: string | null;
   initials?: string | null;
+  avatar_url?: string | null;
   account_status?: string | null;
   title_ar?: string | null;
   title_en?: string | null;
@@ -185,6 +186,7 @@ interface RawCatalogInstructorRow {
         full_name_ar?: string | null;
         full_name_en?: string | null;
         initials?: string | null;
+        avatar_url?: string | null;
         account_status?: string | null;
       }
     | Array<{
@@ -192,6 +194,7 @@ interface RawCatalogInstructorRow {
         full_name_ar?: string | null;
         full_name_en?: string | null;
         initials?: string | null;
+        avatar_url?: string | null;
         account_status?: string | null;
       }>
     | null;
@@ -216,6 +219,7 @@ function mapCatalogSnapshot(raw: {
     const nameAr = rawNameAr || rawNameEn || ip.slug;
     const nameEn = rawNameEn || rawNameAr || ip.slug;
     const initials = ip.initials || prof?.initials || 'IN';
+    const avatarUrl = ip.avatar_url || prof?.avatar_url || undefined;
     const accountStatus = ip.account_status ?? prof?.account_status ?? 'active';
     const expertiseArr = Array.isArray(ip.expertise)
       ? ip.expertise.map((item: unknown) =>
@@ -230,6 +234,7 @@ function mapCatalogSnapshot(raw: {
       name: { ar: nameAr, en: nameEn },
       title: { ar: ip.title_ar ?? '', en: ip.title_en ?? '' },
       initials,
+      avatarUrl,
       email: '',
       accent: (ip.accent as PlatformInstructor['accent']) ?? 'teal',
       shortBio: { ar: ip.short_bio_ar ?? '', en: ip.short_bio_en ?? '' },
@@ -532,7 +537,7 @@ export async function fetchLiveCatalog(options?: {
     supabase
       .from('instructor_profiles')
       .select(
-        'user_id, slug, title_ar, title_en, short_bio_ar, short_bio_en, biography_ar, biography_en, expertise, accent, created_at, profiles:user_id (id, full_name_ar, full_name_en, initials, account_status)',
+        'user_id, slug, title_ar, title_en, short_bio_ar, short_bio_en, biography_ar, biography_en, expertise, accent, created_at, profiles:user_id (id, full_name_ar, full_name_en, initials, avatar_url, account_status)',
       ),
   ]);
 

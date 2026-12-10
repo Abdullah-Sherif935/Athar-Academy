@@ -122,9 +122,19 @@ export function InstructorProfilePage() {
             <div className="instructor-card__header" style={{ marginBlockStart: 6 }}>
               <div
                 className={`instructor-avatar instructor-avatar--lg accent-badge--${instructor.accent}`}
-                aria-hidden="true"
+                style={instructor.avatarUrl ? { overflow: 'hidden', padding: 0 } : undefined}
+                aria-hidden={!instructor.avatarUrl}
               >
-                {instructor.initials}
+                {instructor.avatarUrl ? (
+                  <img
+                    src={instructor.avatarUrl}
+                    alt={instructor.name[locale]}
+                    decoding="async"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                ) : (
+                  instructor.initials
+                )}
               </div>
               <div>
                 <div className="section-header__meta" style={{ marginBlockEnd: 6 }}>
