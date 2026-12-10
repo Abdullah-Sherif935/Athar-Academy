@@ -2,8 +2,9 @@ import { FolderSearch } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { Alert, Button, Card, EmptyState, Input, Select, Textarea } from '../../../components/ui';
-import { MOCK_DISCIPLINES, type CourseLevel } from '../../../data/mock';
+import type { CourseLevel } from '../../../data/mock';
 import type { CourseCurrency, PaymentMethodType } from '../../../data/mock/admin';
 import { StudentPageHeader } from '../../student/components/StudentPageHeader';
 import { useInstructorDemo } from '../context/InstructorDemoContext';
@@ -19,6 +20,7 @@ const ALL_PAYMENT_METHODS: PaymentMethodType[] = [
 export function EditCoursePage() {
   const { courseId = '' } = useParams();
   const { t, locale } = useI18n();
+  const { disciplines } = usePlatformDemo();
   const { getAssignedCourse, updateCourseMetadata, updateCoursePricing, canConfirmPaymentForCourse } =
     useInstructorDemo();
 
@@ -150,7 +152,7 @@ export function EditCoursePage() {
                 value={disciplineSlug}
                 onChange={(e) => setDisciplineSlug(e.target.value)}
               >
-                {MOCK_DISCIPLINES.map((d) => (
+                {disciplines.filter((d) => d.isActive).map((d) => (
                   <option key={d.slug} value={d.slug}>
                     {d.name[locale]}
                   </option>

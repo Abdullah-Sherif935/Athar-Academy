@@ -2,9 +2,9 @@ import { FolderSearch, Plus, ShieldAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { SearchBar } from '../../../components/shared';
 import { Alert, Button, Card, EmptyState } from '../../../components/ui';
-import { MOCK_DISCIPLINES } from '../../../data/mock';
 import type { PublishStatus } from '../../../data/mock/instructor';
 import { AdminStatusBadge } from '../../admin/components/AdminStatusBadge';
 import { StudentPageHeader } from '../../student/components/StudentPageHeader';
@@ -13,6 +13,7 @@ import { useInstructorDemo } from '../context/InstructorDemoContext';
 
 export function InstructorCoursesPage() {
   const { t, locale } = useI18n();
+  const { disciplines } = usePlatformDemo();
   const { assignedCourses, isInstructorDisabled, myProposals } = useInstructorDemo();
 
   const [query, setQuery] = useState('');
@@ -155,7 +156,7 @@ export function InstructorCoursesPage() {
             onChange={(event) => setDisciplineFilter(event.target.value)}
           >
             <option value="all">{t('common.allDisciplines')}</option>
-            {MOCK_DISCIPLINES.filter((d) => assignedDisciplineSlugs.includes(d.slug)).map((d) => (
+            {disciplines.filter((d) => assignedDisciplineSlugs.includes(d.slug)).map((d) => (
               <option key={d.slug} value={d.slug}>
                 {d.name[locale]}
               </option>

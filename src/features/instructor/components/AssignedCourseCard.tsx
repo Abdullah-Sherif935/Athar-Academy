@@ -1,25 +1,26 @@
 import { BookOpen, Clock, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { DisciplineIcon } from '../../../components/shared';
 import { Badge, Card } from '../../../components/ui';
-import { getDisciplineBySlug, getInstructorBySlug } from '../../../data/mock';
 import type { PlatformCourse } from '../../../data/mock/admin';
 import { useInstructorDemo } from '../context/InstructorDemoContext';
 import { LessonStatusBadge } from './LessonStatusBadge';
 
 export function AssignedCourseCard({ course }: { course: PlatformCourse }) {
   const { t, locale } = useI18n();
+  const { disciplines, instructors } = usePlatformDemo();
   const { students } = useInstructorDemo();
 
-  const discipline = getDisciplineBySlug(course.disciplineSlug);
+  const discipline = disciplines.find((d) => d.slug === course.disciplineSlug);
   const enrolledCount = students.filter((s) =>
     s.enrollments.some((e) => e.courseSlug === course.slug),
   ).length;
   const allLessons = course.modules.flatMap((m) => m.lessons);
   const publishedCount = allLessons.filter((l) => l.status === 'published').length;
   const instructorNames = course.instructorSlugs
-    .map((slug) => getInstructorBySlug(slug)?.name[locale] ?? slug)
+    .map((slug) => instructors.find((i) => i.slug === slug)?.name[locale] ?? slug)
     .join(' · ');
 
   return (

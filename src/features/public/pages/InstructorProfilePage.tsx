@@ -5,7 +5,6 @@ import { useI18n } from '../../../app/providers/I18nProvider';
 import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { CourseCard, SectionHeading, StarRating } from '../../../components/shared';
 import { Badge, Card, EmptyState, Skeleton } from '../../../components/ui';
-import { getCoursesByInstructor, getInstructorBySlug } from '../../../data/mock';
 import { isUuid } from '../../../services/lmsService';
 import {
   fetchAllCourseRatingSummaries,
@@ -39,7 +38,7 @@ export function InstructorProfilePage() {
   } = usePlatformDemo();
 
   const liveInstructor = liveInstructors.find((i) => i.slug === slug);
-  const instructor = liveInstructor ?? getInstructorBySlug(slug);
+  const instructor = liveInstructor;
   const instructorUserId = liveInstructor?.userId;
   const hasValidUserId = Boolean(instructorUserId && isUuid(instructorUserId));
 
@@ -100,13 +99,9 @@ export function InstructorProfilePage() {
     );
   }
 
-  const liveInstructorCourses = liveCourses.filter(
-    (c) => c.status === 'published' && c.instructorSlugs.includes(instructor.slug),
+  const courses = liveCourses.filter(
+    (c) => c.status === 'published' && !c.suspended && c.instructorSlugs.includes(instructor.slug),
   );
-  const courses =
-    liveInstructorCourses.length > 0
-      ? liveInstructorCourses
-      : getCoursesByInstructor(instructor.slug);
 
   const safeWebsiteUrl = sanitizeExternalUrl(instructor.socialLinks?.website);
   const safeLinkedinUrl = sanitizeExternalUrl(instructor.socialLinks?.linkedin);
@@ -461,7 +456,6 @@ export function InstructorProfilePage() {
           <div className="container">
             <SectionHeading
               eyebrow={t('nav.courses')}
-              demoBadge={t('common.demoBadge')}
               title={t('instructorProfile.coursesTitle')}
             />
             <div className="grid-2">

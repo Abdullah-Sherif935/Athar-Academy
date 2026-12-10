@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { Alert, Badge, Button, Card, Input, Textarea } from '../../../components/ui';
-import { getCourseBySlug } from '../../../data/mock';
 import { CourseProgressBar } from '../components/CourseProgressBar';
 import { StudentPageHeader } from '../components/StudentPageHeader';
 import { useStudentDemo } from '../context/StudentDemoContext';
 
 export function StudentProfilePage() {
   const { t, locale } = useI18n();
+  const { courses } = usePlatformDemo();
   const { profile, updateProfile, enrolledCourses, getCourseProgress } = useStudentDemo();
 
   const [fullName, setFullName] = useState(profile.fullName[locale]);
@@ -101,7 +102,7 @@ export function StudentProfilePage() {
           <Card className="details-stack" style={{ gap: 14 }}>
             <h2 className="text-h3">{t('student.profile.enrolledSummary')}</h2>
             {enrolledCourses.map((rec) => {
-              const course = getCourseBySlug(rec.courseSlug);
+              const course = courses.find((c) => c.slug === rec.courseSlug);
               const { percent } = getCourseProgress(rec.courseSlug);
               if (!course) return null;
               return (

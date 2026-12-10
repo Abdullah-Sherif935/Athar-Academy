@@ -2,25 +2,31 @@ import { FolderSearch } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../app/providers/I18nProvider';
+import { usePlatformDemo } from '../../../app/providers/PlatformDemoContext';
 import { DisciplineCard, SearchBar } from '../../../components/shared';
 import { Badge, Button, EmptyState } from '../../../components/ui';
-import { MOCK_DISCIPLINES } from '../../../data/mock';
 
 export function DisciplinesPage() {
   const { t, locale } = useI18n();
+  const { disciplines: platformDisciplines } = usePlatformDemo();
   const [query, setQuery] = useState('');
+
+  const activeDisciplines = useMemo(
+    () => platformDisciplines.filter((d) => d.isActive),
+    [platformDisciplines],
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return MOCK_DISCIPLINES;
-    return MOCK_DISCIPLINES.filter(
+    if (!q) return activeDisciplines;
+    return activeDisciplines.filter(
       (d) =>
         d.name[locale].toLowerCase().includes(q) ||
         d.shortDescription[locale].toLowerCase().includes(q) ||
         d.name.en.toLowerCase().includes(q) ||
         d.name.ar.toLowerCase().includes(q),
     );
-  }, [query, locale]);
+  }, [activeDisciplines, query, locale]);
 
   return (
     <>
@@ -34,7 +40,6 @@ export function DisciplinesPage() {
             </nav>
             <div className="section-header__meta">
               <Badge variant="brand">{t('disciplinesPage.eyebrow')}</Badge>
-              <Badge variant="orange">{t('common.demoBadge')}</Badge>
             </div>
             <h1 className="text-display">{t('disciplinesPage.title')}</h1>
             <p className="hero__subtitle">{t('disciplinesPage.description')}</p>

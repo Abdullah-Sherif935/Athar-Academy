@@ -1,13 +1,17 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../app/providers/I18nProvider';
-import { getCoursesByDiscipline, type Discipline } from '../../data/mock';
+import { usePlatformDemo } from '../../app/providers/PlatformDemoContext';
+import type { Discipline } from '../../data/mock';
 import { Badge, Card } from '../ui';
 import { DisciplineIcon } from './DisciplineIcon';
 
 export function DisciplineCard({ discipline }: { discipline: Discipline }) {
   const { locale, dir, t } = useI18n();
-  const count = getCoursesByDiscipline(discipline.slug).length;
+  const { courses } = usePlatformDemo();
+  const count = courses.filter(
+    (c) => c.disciplineSlug === discipline.slug && c.status === 'published' && !c.suspended,
+  ).length;
   const countLabel =
     count === 1
       ? t('common.sampleCourseSingular')

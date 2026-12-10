@@ -131,7 +131,6 @@ export function DisciplineDetailsPage() {
         <div className="container">
           <SectionHeading
             eyebrow={t('nav.courses')}
-            demoBadge={t('common.demoBadge')}
             title={t('disciplineDetails.coursesTitle')}
           />
 
@@ -209,7 +208,6 @@ export function DisciplineDetailsPage() {
           <div className="container">
             <SectionHeading
               eyebrow={t('nav.instructors')}
-              demoBadge={t('common.demoBadge')}
               title={t('disciplineDetails.instructorsTitle')}
             />
             <div className="grid-3">

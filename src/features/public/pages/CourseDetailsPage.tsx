@@ -76,7 +76,6 @@ export function CourseDetailsPage() {
             <div className="section-header__meta">
               {discipline ? <Badge variant="brand">{discipline.name[locale]}</Badge> : null}
               <Badge variant="teal">{t(`common.levels.${course.level}`)}</Badge>
-              <Badge variant="orange">{t('common.demoBadge')}</Badge>
             </div>
 
             <h1 className="text-display">{course.title[locale]}</h1>
@@ -330,7 +329,6 @@ export function CourseDetailsPage() {
           <div className="container">
             <SectionHeading
               eyebrow={t('nav.courses')}
-              demoBadge={t('common.demoBadge')}
               title={t('courseDetails.relatedTitle')}
             />
             <div className="grid-3">

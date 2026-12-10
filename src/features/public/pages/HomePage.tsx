@@ -24,13 +24,7 @@ import {
 } from '../../../components/shared';
 import { Badge, Card } from '../../../components/ui';
 import { BRAND_CONFIG } from '../../../config/brand';
-import {
-  MOCK_COURSES,
-  MOCK_DISCIPLINES,
-  MOCK_FAQS,
-  MOCK_INSTRUCTORS,
-  MOCK_TESTIMONIALS,
-} from '../../../data/mock';
+import { MOCK_FAQS, MOCK_TESTIMONIALS } from '../../../data/mock';
 import { ar } from '../../../i18n/dictionaries/ar';
 import { en } from '../../../i18n/dictionaries/en';
 
@@ -46,21 +40,18 @@ export function HomePage() {
 
   const featuredDisciplines = useMemo(() => {
     const active = platformDisciplines.filter((d) => d.isActive);
-    if (active.length === 0) return MOCK_DISCIPLINES.filter((d) => d.featured);
     const featured = active.filter((d) => d.featured);
     return (featured.length > 0 ? featured : active).slice(0, 4);
   }, [platformDisciplines]);
 
   const featuredCourses = useMemo(() => {
-    const published = platformCourses.filter((c) => c.status === 'published');
-    if (published.length === 0) return MOCK_COURSES.filter((c) => c.featured);
+    const published = platformCourses.filter((c) => c.status === 'published' && !c.suspended);
     const featured = published.filter((c) => c.featured);
     return (featured.length > 0 ? featured : published).slice(0, 4);
   }, [platformCourses]);
 
   const featuredInstructors = useMemo(() => {
     const active = platformInstructors.filter((i) => i.status === 'active');
-    if (active.length === 0) return MOCK_INSTRUCTORS.filter((i) => i.featured);
     const featured = active.filter((i) => i.featured);
     return (featured.length > 0 ? featured : active).slice(0, 4);
   }, [platformInstructors]);
